@@ -1,0 +1,10 @@
+# Architecture Decision Records
+
+| # | Decisão |
+|---|---|
+| [0001](0001-modular-monolith.md) | Monólito modular com processos por perfil |
+| [0002](0002-postgres-source-of-truth.md) | PostgreSQL como fonte de verdade; RabbitMQ entrega; Redis efêmero |
+| [0003](0003-workflow-definition-as-versioned-json.md) | Definição de workflow como JSON versionado |
+| [0004](0004-python-async-stack.md) | Stack Python assíncrona |
+
+Novo ADR: copie o formato, numere em sequência, nunca reescreva um ADR aceito — substitua-o por outro.

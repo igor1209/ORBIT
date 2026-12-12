@@ -1,0 +1,72 @@
+# ORBIT — Modelo de dados
+
+PostgreSQL 18. Migrações em `apps/api/migrations/versions/` (Alembic). Toda mudança de schema exige migração; o CI roda `alembic check` para detectar divergência entre modelos e migrações.
+
+## Convenções
+
+- **IDs**: UUID v7 gerados na aplicação (`uuid.uuid7()`), ordenáveis no tempo.
+- **Timestamps**: `created_at`, `updated_at` (`timestamptz`, default `now()`).
+- **Tenant**: toda tabela de tenant tem `organization_id NOT NULL`; índices compostos começam por ele.
+- **Consistência de tenant por FK composta**: tabelas filhas referenciam `(parent_id, organization_id)`, impedindo que uma linha aponte para um pai de outra organização mesmo com bug na aplicação.
+- **Nomes de constraints** determinísticos (`orbit.core.db.NAMING_CONVENTION`).
+- **JSONB** para documentos (definições, payloads); colunas relacionais para o que é filtrado.
+
+## Implementado (migração `0001`)
+
+### `organizations`
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| name | varchar(200) | |
+| slug | varchar(63) | `UNIQUE` |
+| created_at, updated_at | timestamptz | |
+
+### `workflows`
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| organization_id | uuid | FK `organizations` `ON DELETE RESTRICT` |
+| name | varchar(200) | |
+| description | text | default `''` |
+| archived_at | timestamptz null | arquivamento lógico (API ainda não expõe) |
+
+Índices: `(organization_id, created_at)`; `UNIQUE (id, organization_id)` (alvo da FK composta).
+
+### `workflow_versions`
+| Coluna | Tipo | Notas |
+|---|---|---|
+| id | uuid PK | |
+| organization_id, workflow_id | uuid | FK composta → `workflows(id, organization_id)` `ON DELETE CASCADE` |
+| version | int | `>= 1`, `UNIQUE (workflow_id, version)` |
+| state | varchar(16) | `draft` \| `published` (CHECK) |
+| definition | jsonb | documento `schema_version` 1 (ADR-0003) |
+| published_at | timestamptz null | CHECK: preenchido ⇔ `state = 'published'` |
+
+Índice único parcial `uq_workflow_versions_one_draft (workflow_id) WHERE state = 'draft'`: no máximo um rascunho por workflow.
+
+**Regras de versionamento** (em `orbit.workflows.service`):
+- Criar workflow cria o rascunho v1.
+- Salvar rascunho atualiza o rascunho aberto ou cria `max(version) + 1`.
+- Publicar exige validação estrutural sem erros; o rascunho vira `published` e nunca mais é alterado.
+- Salvar e publicar travam a linha do workflow (`SELECT … FOR UPDATE`) para serializar operações concorrentes.
+
+## Planejado
+
+| Entidade | Fase | Notas |
+|---|---|---|
+| User, Team, Role, Permission, Membership | 2 | RBAC por recurso; usuário pode pertencer a várias organizações |
+| AuditLog | 2/7 | append-only; sem UPDATE/DELETE via role da aplicação |
+| WorkflowExecution, ExecutionStep, ExecutionEvent, ExecutionLog | 4 | ver `EXECUTION_ENGINE.md`; particionamento por tempo para eventos/logs |
+| Outbox | 4 | transactional outbox |
+| Schedule | 4 | cron + timezone; `next_run_at` indexado |
+| Webhook | 5 | segredo de assinatura cifrado, rate limit |
+| Credential, Integration, Connector | 5 | segredos com envelope encryption; conector versionado |
+| Approval | 7 | vinculada a `ExecutionStep` em `WAITING` |
+| Variable | 3 | escopo organização/workflow; valores secretos referenciam Credential |
+| AIProvider, AIModel, AIExecution, UsageRecord | 6 | custo e tokens por chamada |
+
+**WorkflowNode / WorkflowConnection** não serão tabelas: vivem no documento da versão (ADR-0003).
+
+## Row-Level Security
+
+Planejado para a Fase 2 como segunda barreira: a aplicação define `SET LOCAL orbit.organization_id = …` por transação e políticas `USING (organization_id = current_setting('orbit.organization_id')::uuid)` em todas as tabelas de tenant. Migrações e jobs administrativos usam uma role separada com `BYPASSRLS`. A primeira barreira continua sendo o filtro explícito por `organization_id` em todo serviço (testado em `test_tenant_isolation`).

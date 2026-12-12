@@ -1,0 +1,39 @@
+# ORBIT — Segurança e modelo de ameaças
+
+## Estado atual (honesto)
+
+| Controle | Estado |
+|---|---|
+| Autenticação | **Não existe.** API recusa iniciar em `staging`/`production`; Compose publica só em `127.0.0.1` |
+| Isolamento de tenant | Implementado na aplicação (todo acesso filtra `organization_id`) e no banco (FK composta `workflow_versions → workflows(id, organization_id)`). Testado |
+| RLS | Planejado (Fase 2) |
+| Segredos | Nenhum segredo no código; `.env` ignorado pelo git; `.env.example` só com valores locais |
+| Validação de entrada | Pydantic com `extra="forbid"`, limites de tamanho (nós, arestas, strings), padrões de ID |
+| Contêineres | API roda como usuário não-root; Nginx com headers `nosniff`, `DENY`, sem `server_tokens` |
+| CI | `permissions: contents: read` |
+
+## Ativos
+
+Credenciais de integrações, dados trafegando em execuções, definições de workflow (propriedade intelectual do cliente), logs de execução, chaves de provedores de IA.
+
+## Ameaças e controles planejados
+
+| Ameaça | Controle | Fase |
+|---|---|---|
+| Acesso entre tenants | Filtro obrigatório por `organization_id` + FK compostas + RLS (`SET LOCAL orbit.organization_id`) + testes de isolamento por endpoint | 1 ✅ / 2 |
+| Credenciais expostas | Envelope encryption (DEK por credencial, KEK fora do banco — KMS ou chave de ambiente), nunca retornadas pela API, mascaradas em logs, decifradas só no worker que as usa | 5 |
+| SSRF (HTTP Request, webhooks de saída) | Resolver DNS antes de conectar e bloquear faixas privadas/link-local/metadata (`169.254.169.254`), revalidar a cada redirect, allowlist opcional por organização, timeouts e limite de tamanho de resposta | 5 |
+| Injeção de comandos / código arbitrário | Nenhum `eval`/shell em executores; expressões com linguagem própria restrita (sem acesso a builtins); nó Code só em sandbox isolado | 3 / futuro |
+| Abuso de webhooks | URL com token aleatório, assinatura HMAC opcional, rate limit por webhook (Redis), limite de payload, respostas uniformes | 5 |
+| Replay / duplicidade | `idempotency_key` única por execução; janela de timestamp em webhooks assinados | 4 / 5 |
+| Prompt injection | Saída de LLM tratada como dado não confiável; ferramentas disponíveis a agentes são declaradas no workflow; ações externas sensíveis exigem aprovação humana; IA nunca publica workflow sem confirmação | 6 |
+| Escalada de privilégio | RBAC por recurso, negação por padrão, verificação no serviço (não só na rota) | 2 |
+| Repúdio | AuditLog append-only para mudanças de configuração, publicação, credenciais, aprovações | 2 / 7 |
+| DoS | Limites de tamanho de definição (implementado), rate limit por organização, cotas de execução | 1 ✅ / 7 |
+
+## Regras para contribuições
+
+- Toda query de dados de tenant recebe `organization_id` explicitamente.
+- Todo novo endpoint de tenant ganha um teste de acesso cruzado.
+- Nenhuma chamada de rede de saída fora do cliente HTTP central (que aplicará a proteção SSRF).
+- Segredos só via variáveis de ambiente ou armazenamento cifrado.

@@ -1,0 +1,47 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Geist Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Geist Mono Variable", ui-monospace, monospace;
+
+  /* Surfaces: near-black ink, elevation by border before shadow. */
+  --color-ink-950: #08090b;
+  --color-ink-900: #0d0e11;
+  --color-ink-850: #121318;
+  --color-ink-800: #181a20;
+  --color-line: #23262e;
+  --color-line-strong: #30343d;
+
+  --color-fg: #eceef1;
+  --color-fg-muted: #9096a1;
+  --color-fg-subtle: #5f6570;
+
+  /* One accent: the "flare" of the orbit mark. */
+  --color-flare: #ff6a3d;
+  --color-flare-strong: #ff8459;
+
+  --color-ok: #3dd68c;
+  --color-warn: #f5b83d;
+  --color-danger: #ff5c5c;
+
+  --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@layer base {
+  html {
+    @apply bg-ink-950 text-fg font-sans antialiased;
+    font-feature-settings: "ss01", "cv11";
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-flare;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0ms !important;
+    animation-duration: 0ms !important;
+  }
+}
