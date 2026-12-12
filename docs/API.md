@@ -69,4 +69,31 @@ Prefixo: `/api/v1/organizations/{org_id}/workflows`
 
 - `id`: `^[A-Za-z0-9_-]{1,64}$`; máximo 500 nós e 2000 arestas; campos extras são rejeitados.
 - Issues de validação: `duplicate_node_id`, `unknown_node_type`, `duplicate_edge_id`, `edge_unknown_node`, `self_loop`, `duplicate_edge`, `unknown_output_handle`, `trigger_has_input`, `multiple_inputs`, `no_trigger`, `cycle`, `unreachable_node`.
-- `config` por tipo ainda não é validado (chega com os executores, Fase 4).
+- `config` é validado por tipo (schemas em `orbit/workflows/node_configs.py`, expostos em `/node-types` como `config_schema`); erro `invalid_config` com `path`.
+
+## Execuções
+
+Prefixo: `/api/v1/organizations/{org_id}`
+
+| Método | Caminho | Notas |
+|---|---|---|
+| POST | `/workflows/{id}/executions` | corpo `{input, version?, trigger_node_id?}`, header opcional `Idempotency-Key`. `201 ExecutionDetail`; `200` com a mesma execução em replay. Erros 422: `no_published_version`, `no_manual_trigger`, `workflow_not_executable` |
+| GET | `/executions?workflow_id&status&limit&cursor` | `{items: ExecutionSummary[], next_cursor}`; `limit` 1–200 (50) |
+| GET | `/executions/{id}` | `ExecutionDetail` com `steps[]` em ordem topológica, `nodes[]`, `edges[]` |
+| GET | `/executions/{id}/events?after=` | `[{id, node_id, attempt, type, data, created_at}]` |
+| POST | `/executions/{id}/cancel` | `200 ExecutionDetail` ou `409 execution_not_cancellable` |
+| POST | `/executions/{id}/retry` | nova execução (mesma versão e input, `retry_of_id`): `201` ou `409 execution_not_retryable` |
+
+- `ExecutionSummary`: `id, workflow_id, workflow_name, workflow_version, status, trigger_type, retry_of_id, created_at, started_at, finished_at, duration_ms, error`.
+- `ExecutionDetail`: + `trigger_node_id, input, variables, output, deadline_at, steps, nodes, edges`.
+- Step: `node_id, node_name, node_type, status, attempt, max_attempts, input, output, error, output_handle, started_at, finished_at, duration_ms`.
+
+## Linguagem de expressões (sem `eval`)
+
+- Referência: `{"$ref": "nodes.fetch.output.body.items[0].id"}`. Raízes: `input`, `nodes`, `execution`, `vars`.
+- Template de string: `"Olá {{ input.name }}"`.
+- Condição: `{all: [...]}`, `{any: [...]}`, `{not: ...}` ou `{left, op, right?}` com `op` em `eq ne gt gte lt lte contains in exists is_empty starts_with ends_with`. Profundidade ≤ 5; comparar tipos diferentes é erro.
+
+## Nós executáveis
+
+`trigger.manual`, `logic.condition`, `logic.delay`, `logic.merge`, `data.validate`, `data.set_variable`, `data.transform`, `data.http_request` (com `retry`, proteção SSRF, `Idempotency-Key` por tentativa em métodos ≠ GET). Ainda não executam: `trigger.webhook`, `trigger.schedule`, `data.database_query`.

@@ -11,6 +11,9 @@
 | Validação de entrada | Pydantic com `extra="forbid"`, limites de tamanho (nós, arestas, strings), padrões de ID |
 | Contêineres | API roda como usuário não-root; Nginx com headers `nosniff`, `DENY`, sem `server_tokens` |
 | CI | `permissions: contents: read` |
+| SSRF | Implementado em `orbit/core/http.py`: resolve DNS e bloqueia qualquer IP não global (privado, loopback, link-local, metadata, ranges IPv6 de transição), conecta no IP resolvido (anti DNS rebinding) mantendo SNI/TLS, revalida cada redirect, limita request a 256 KiB e resposta a 1 MiB. `ORBIT_HTTP_ALLOW_PRIVATE` só para testes; recusado em staging/production |
+| Expressões | Linguagem própria sem `eval`: referências percorrem apenas dict/list, sem acesso a atributos Python; sem regex |
+| Segredos em workflows | **Ainda em texto puro** dentro da definição (ex.: header `Authorization` no nó HTTP) até o cofre de credenciais (Fase 5). Headers sensíveis são redigidos nos eventos e erros persistidos |
 
 ## Ativos
 
@@ -22,7 +25,7 @@ Credenciais de integrações, dados trafegando em execuções, definições de w
 |---|---|---|
 | Acesso entre tenants | Filtro obrigatório por `organization_id` + FK compostas + RLS (`SET LOCAL orbit.organization_id`) + testes de isolamento por endpoint | 1 ✅ / 2 |
 | Credenciais expostas | Envelope encryption (DEK por credencial, KEK fora do banco — KMS ou chave de ambiente), nunca retornadas pela API, mascaradas em logs, decifradas só no worker que as usa | 5 |
-| SSRF (HTTP Request, webhooks de saída) | Resolver DNS antes de conectar e bloquear faixas privadas/link-local/metadata (`169.254.169.254`), revalidar a cada redirect, allowlist opcional por organização, timeouts e limite de tamanho de resposta | 5 |
+| SSRF (HTTP Request, webhooks de saída) ✅ | Resolver DNS antes de conectar e bloquear faixas privadas/link-local/metadata (`169.254.169.254`), revalidar a cada redirect, allowlist opcional por organização, timeouts e limite de tamanho de resposta | 5 |
 | Injeção de comandos / código arbitrário | Nenhum `eval`/shell em executores; expressões com linguagem própria restrita (sem acesso a builtins); nó Code só em sandbox isolado | 3 / futuro |
 | Abuso de webhooks | URL com token aleatório, assinatura HMAC opcional, rate limit por webhook (Redis), limite de payload, respostas uniformes | 5 |
 | Replay / duplicidade | `idempotency_key` única por execução; janela de timestamp em webhooks assinados | 4 / 5 |

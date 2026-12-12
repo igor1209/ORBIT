@@ -50,14 +50,31 @@ PostgreSQL 18. Migrações em `apps/api/migrations/versions/` (Alembic). Toda mu
 - Publicar exige validação estrutural sem erros; o rascunho vira `published` e nunca mais é alterado.
 - Salvar e publicar travam a linha do workflow (`SELECT … FOR UPDATE`) para serializar operações concorrentes.
 
+## Implementado (migração `0002`, motor de execução — ADR-0005)
+
+### `workflow_executions`
+Uma execução de uma versão publicada. `status` (CHECK nos 9 estados), `trigger_type` (`manual|webhook|schedule`), `trigger_node_id`, `idempotency_key`, `retry_of_id`, `input`, `variables`, `output`, `error` (jsonb), `deadline_at`, `started_at`, `finished_at`.
+- FK composta `(workflow_version_id, workflow_id, organization_id)` → `workflow_versions` `RESTRICT` (versão pertence ao workflow e à org; histórico protegido). `workflow_versions` ganhou `UNIQUE (id, workflow_id, organization_id)` como alvo.
+- CHECK: `finished_at` preenchido ⇔ status terminal.
+- Índices: único parcial `(organization_id, idempotency_key)`; `(organization_id, created_at)`; `(organization_id, workflow_id, created_at)`; parcial `(deadline_at) WHERE status = 'RUNNING'`.
+
+### `execution_steps`
+Uma linha por nó por execução, criadas no disparo. `status` (`PENDING|QUEUED|RUNNING|COMPLETED|FAILED|SKIPPED|CANCELLED`), `attempt`, `max_attempts`, `available_at`, `claimed_by`, `claimed_until`, `lease_expirations`, `input`, `output`, `error`, `output_handle`.
+- FK `(execution_id, organization_id)` `CASCADE`; `UNIQUE (execution_id, node_id)`.
+- CHECK: `RUNNING` ⇔ claim presente; `QUEUED` exige `available_at`.
+- Índices parciais: `(available_at) WHERE status='QUEUED'` (fila), `(claimed_until) WHERE status='RUNNING'` (sweeper).
+
+### `execution_events`
+Append-only (sem `updated_at`): `type`, `node_id`, `attempt`, `data`. Índice `(execution_id, id)`. Histórico de tentativas vive aqui.
+
 ## Planejado
 
 | Entidade | Fase | Notas |
 |---|---|---|
 | User, Team, Role, Permission, Membership | 2 | RBAC por recurso; usuário pode pertencer a várias organizações |
 | AuditLog | 2/7 | append-only; sem UPDATE/DELETE via role da aplicação |
-| WorkflowExecution, ExecutionStep, ExecutionEvent, ExecutionLog | 4 | ver `EXECUTION_ENGINE.md`; particionamento por tempo para eventos/logs |
-| Outbox | 4 | transactional outbox |
+| ExecutionLog, particionamento de eventos | 4+ | |
+| Outbox | 4+ | criado junto com o relay RabbitMQ (ADR-0005) |
 | Schedule | 4 | cron + timezone; `next_run_at` indexado |
 | Webhook | 5 | segredo de assinatura cifrado, rate limit |
 | Credential, Integration, Connector | 5 | segredos com envelope encryption; conector versionado |
