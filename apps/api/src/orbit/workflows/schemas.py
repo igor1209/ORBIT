@@ -1,5 +1,6 @@
 import uuid
 from datetime import datetime
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field
 
@@ -14,7 +15,7 @@ class WorkflowCreate(BaseModel):
 
 class VersionSummary(BaseModel):
     version: int
-    state: str
+    state: Literal["draft", "published"]
     created_at: datetime
     published_at: datetime | None
 
@@ -42,3 +43,14 @@ class VersionDetail(VersionSummary):
 class ValidationResult(BaseModel):
     valid: bool
     issues: list[ValidationIssue]
+
+
+class NodeTypeRead(BaseModel):
+    type: str
+    category: str
+    label: str
+    outputs: list[str]
+    accepts_input: bool
+    multi_input: bool
+    executable: bool
+    config_schema: dict[str, Any] | None

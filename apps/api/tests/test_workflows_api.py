@@ -1,13 +1,24 @@
 import uuid
 from typing import Any
 
-from httpx import AsyncClient
+from asgi_lifespan import LifespanManager
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import text
+from sqlalchemy.ext.asyncio import create_async_engine
+
+from orbit.core.config import Settings
+from orbit.main import create_app
 
 VALID: dict[str, Any] = {
     "schema_version": 1,
     "nodes": [
         {"id": "t", "type": "trigger.manual", "name": "Start"},
-        {"id": "x", "type": "data.transform", "name": "Shape"},
+        {
+            "id": "x",
+            "type": "data.transform",
+            "name": "Shape",
+            "config": {"output": {"$ref": "input"}},
+        },
     ],
     "edges": [{"id": "e1", "source": "t", "target": "x"}],
 }
@@ -70,6 +81,12 @@ async def test_tenant_isolation(client: AsyncClient) -> None:
     assert (await client.post(f"{base_b}/{wf['id']}/publish")).status_code == 404
     assert (await client.get(base_b)).json() == []
 
+    base_a = f"/api/v1/organizations/{org_a}/workflows"
+    await client.put(f"{base_a}/{wf['id']}/draft", json=VALID)
+    assert (await client.post(f"{base_a}/{wf['id']}/publish")).status_code == 200
+    assert (await client.get(f"{base_a}/{wf['id']}/versions/1")).status_code == 200
+    assert (await client.get(f"{base_b}/{wf['id']}/versions/1")).status_code == 404
+
 
 async def test_unknown_org_and_bad_payload(client: AsyncClient) -> None:
     missing = f"/api/v1/organizations/{uuid.uuid4()}/workflows"
@@ -85,5 +102,47 @@ async def test_unknown_org_and_bad_payload(client: AsyncClient) -> None:
 async def test_stateless_validation_and_catalog(client: AsyncClient) -> None:
     r = await client.post("/api/v1/workflow-definitions/validate", json=VALID)
     assert r.json() == {"valid": True, "issues": []}
-    types = {t["type"] for t in (await client.get("/api/v1/node-types")).json()}
-    assert {"trigger.webhook", "logic.condition", "data.http_request"} <= types
+    catalog = {t["type"]: t for t in (await client.get("/api/v1/node-types")).json()}
+    assert {"trigger.webhook", "logic.condition", "data.http_request"} <= set(catalog)
+    http = catalog["data.http_request"]
+    assert http["executable"] is True and http["outputs"] == ["out", "error"]
+    assert "url" in http["config_schema"]["properties"]
+    assert catalog["data.database_query"]["executable"] is False
+    assert catalog["data.database_query"]["config_schema"] is None
+    assert "not" in str(catalog["logic.condition"]["config_schema"])
+
+
+async def test_invalid_config_blocks_publish(client: AsyncClient) -> None:
+    org = await _org(client)
+    base = f"/api/v1/organizations/{org}/workflows"
+    bad = {**VALID, "nodes": [VALID["nodes"][0], {**VALID["nodes"][1], "config": {}}]}
+    wf = (await client.post(base, json={"name": "x", "definition": bad})).json()
+    assert [(i["code"], i["path"]) for i in wf["draft_issues"]] == [("invalid_config", "output")]
+    r = await client.post(f"{base}/{wf['id']}/publish")
+    assert r.status_code == 422 and r.json()["error"]["details"][0]["code"] == "invalid_config"
+
+
+async def test_archived_workflow_versions_hidden(client: AsyncClient, settings: Settings) -> None:
+    org = await _org(client)
+    base = f"/api/v1/organizations/{org}/workflows"
+    wf = (await client.post(base, json={"name": "x", "definition": VALID})).json()
+    await client.post(f"{base}/{wf['id']}/publish")
+    engine = create_async_engine(str(settings.database_url))
+    async with engine.begin() as conn:
+        await conn.execute(text("UPDATE workflows SET archived_at = now()"))
+    await engine.dispose()
+    assert (await client.get(f"{base}/{wf['id']}/versions/1")).status_code == 404
+
+
+async def test_unexpected_error_is_opaque_500(settings: Settings) -> None:
+    app = create_app(settings)
+
+    @app.get("/boom")
+    async def boom() -> None:
+        raise RuntimeError("secret detail")
+
+    transport = ASGITransport(app=app, raise_app_exceptions=False)
+    async with LifespanManager(app), AsyncClient(transport=transport, base_url="http://t") as c:
+        r = await c.get("/boom")
+    assert r.status_code == 500
+    assert r.json() == {"error": {"code": "internal_error", "message": "Internal server error"}}

@@ -1,7 +1,7 @@
 from functools import lru_cache
-from typing import Literal
+from typing import Literal, Self
 
-from pydantic import Field, PostgresDsn
+from pydantic import Field, PostgresDsn, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -17,8 +17,29 @@ class Settings(BaseSettings):
     database_url: PostgresDsn
     database_pool_size: int = Field(default=10, ge=1, le=100)
     database_connect_timeout_s: float = Field(default=5.0, gt=0)
+    # Server-side guards so one slow query or lock wait cannot pin a connection forever.
+    database_statement_timeout_ms: int = Field(default=15_000, ge=0)
+    database_lock_timeout_ms: int = Field(default=5_000, ge=0)
 
     cors_origins: list[str] = Field(default_factory=list)
+
+    # Execution worker (ADR-0005).
+    worker_concurrency: int = Field(default=10, ge=1, le=200)
+    worker_lease_s: float = Field(default=30.0, ge=1)
+    worker_poll_min_s: float = Field(default=0.5, gt=0)
+    worker_poll_max_s: float = Field(default=2.0, gt=0)
+    worker_sweep_interval_s: float = Field(default=5.0, gt=0)
+    worker_shutdown_grace_s: float = Field(default=25.0, ge=0)
+    execution_default_deadline_s: int = Field(default=3600, ge=1, le=7 * 24 * 3600)
+
+    # Lets the HTTP Request node reach private/loopback addresses. Tests and local demos only.
+    http_allow_private: bool = False
+
+    @model_validator(mode="after")
+    def _no_private_http_in_deployed_envs(self) -> Self:
+        if self.http_allow_private and self.environment in {"staging", "production"}:
+            raise ValueError("ORBIT_HTTP_ALLOW_PRIVATE is refused in staging/production")
+        return self
 
 
 @lru_cache

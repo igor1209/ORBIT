@@ -1,0 +1,36 @@
+import {
+  Activity,
+  BookOpen,
+  Boxes,
+  LayoutDashboard,
+  Settings,
+  Workflow,
+  type LucideIcon,
+} from "lucide-react";
+
+export type NavItem = {
+  label: string;
+  to: string;
+  icon: LucideIcon;
+  end?: boolean;
+  external?: boolean;
+};
+export type NavGroup = { label: string | null; items: NavItem[] };
+
+// Only modules that work are listed. New domains join here when they ship (docs/ROADMAP.md).
+export const NAV: NavGroup[] = [
+  { label: null, items: [{ label: "Overview", to: "/", icon: LayoutDashboard, end: true }] },
+  { label: "Build", items: [{ label: "Workflows", to: "/workflows", icon: Workflow }] },
+  { label: "Run", items: [{ label: "Executions", to: "/executions", icon: Activity }] },
+  {
+    label: "Developer",
+    items: [
+      { label: "Node catalog", to: "/developer/nodes", icon: Boxes },
+      { label: "API reference", to: "/docs", icon: BookOpen, external: true },
+    ],
+  },
+];
+
+export const FOOTER_NAV: NavItem[] = [
+  { label: "Organization", to: "/settings/organization", icon: Settings },
+];

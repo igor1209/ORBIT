@@ -5,11 +5,23 @@ from pydantic import ValidationError
 
 from orbit.workflows.definition import WorkflowDefinition, validate_definition
 
+# Minimal valid config per type, so structural tests are not polluted by `invalid_config`.
+CONFIGS: dict[str, dict[str, Any]] = {
+    "logic.condition": {"condition": {"left": 1, "op": "eq", "right": 1}},
+    "logic.delay": {"seconds": 1},
+    "data.validate": {"rules": [{"path": "id"}]},
+    "data.set_variable": {"name": "x", "value": 1},
+    "data.transform": {"output": {"$ref": "input"}},
+    "data.http_request": {"url": "https://example.com"},
+}
+
 
 def _def(nodes: list[tuple[str, str]], edges: list[tuple[str, str, str]]) -> WorkflowDefinition:
     return WorkflowDefinition.model_validate(
         {
-            "nodes": [{"id": i, "type": t, "name": i} for i, t in nodes],
+            "nodes": [
+                {"id": i, "type": t, "name": i, "config": CONFIGS.get(t, {})} for i, t in nodes
+            ],
             "edges": [
                 {"id": f"e{n}", "source": s, "target": d, "source_handle": h}
                 for n, (s, h, d) in enumerate(edges)
@@ -100,3 +112,41 @@ def test_duplicates_and_self_loop() -> None:
 def test_shape_rejected(payload: dict[str, Any]) -> None:
     with pytest.raises(ValidationError):
         WorkflowDefinition.model_validate(payload)
+
+
+def test_invalid_config_reported_with_path() -> None:
+    d = WorkflowDefinition.model_validate(
+        {
+            "nodes": [
+                {"id": "t", "type": "trigger.manual", "name": "t"},
+                {
+                    "id": "h",
+                    "type": "data.http_request",
+                    "name": "h",
+                    "config": {"url": "https://x", "timeout_s": 99, "headers": {"Host": "x"}},
+                },
+            ],
+            "edges": [{"id": "e", "source": "t", "target": "h"}],
+        }
+    )
+    issues = validate_definition(d)
+    assert {(i.code, i.node_id, i.path) for i in issues} == {
+        ("invalid_config", "h", "timeout_s"),
+        ("invalid_config", "h", "headers"),
+    }
+
+
+@pytest.mark.parametrize(
+    "config",
+    [
+        {"condition": {"left": 1, "op": "eq"}},  # binary operator without right
+        {"condition": {"left": 1, "op": "matches", "right": "x"}},  # no regex operator
+        {"condition": {"left": {"$ref": "os.environ"}, "op": "exists"}},  # unknown root
+        {"condition": {"left": {"$ref": "input", "x": 1}, "op": "exists"}},  # malformed ref
+        {"condition": {"not": {"not": {"not": {"not": {"not": {"left": 1, "op": "exists"}}}}}}},
+    ],
+)
+def test_condition_config_rejected(config: dict[str, Any]) -> None:
+    d = _def([("t", "trigger.manual"), ("c", "logic.condition")], [("t", "out", "c")])
+    d.nodes[1].config = config
+    assert codes(d) == ["invalid_config"]

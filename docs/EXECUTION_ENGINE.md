@@ -1,6 +1,7 @@
 # ORBIT — Execution Engine
 
-> **Estado: desenho aprovado, não implementado (Fase 4).** Nada neste documento existe em código ainda. O que existe e o motor usará: o contrato `orbit.workflows.definition` (grafo validado, acíclico, gatilhos identificados, handles de saída por tipo).
+> **Estado (MVP, ADR-0005):** implementado em `orbit.execution`: tabelas `workflow_executions`/`execution_steps`/`execution_events` (migração 0002), disparo manual com `Idempotency-Key`, máquina de estados CAS, DAG (`graph.advance`), worker `python -m orbit.execution.worker` com claim `SKIP LOCKED` no PostgreSQL, lease+heartbeat, retry com backoff, sweeper (leases expirados, `worker_lost`, `deadline_at` → `TIMED_OUT`), cancelamento e retry, executores (condition, delay, merge, validate, set_variable, transform, http_request com proteção SSRF).
+> **Planejado (ainda não existe):** outbox + RabbitMQ (só como aviso de latência), gatilhos webhook/schedule executáveis, `WAITING`/`PAUSED`, aprovação humana, `execution_logs`, limites de concorrência por organização, `data.database_query` (precisa do cofre de credenciais, Fase 5), DLQ. O texto abaixo é o desenho original; onde diverge, vale o ADR-0005.
 
 ## Princípios
 

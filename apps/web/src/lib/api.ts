@@ -27,6 +27,18 @@ export type ValidationIssue = {
   message: string;
   node_id: string | null;
   edge_id: string | null;
+  path?: string | null;
+};
+
+export type NodeType = {
+  type: string;
+  category: "trigger" | "logic" | "data";
+  label: string;
+  outputs: string[];
+  accepts_input: boolean;
+  multi_input: boolean;
+  executable?: boolean;
+  config_schema?: Record<string, unknown> | null;
 };
 
 export type WorkflowSummary = {
@@ -44,6 +56,9 @@ export type VersionSummary = {
   created_at: string;
   published_at: string | null;
 };
+export type VersionDetail = VersionSummary & { definition: WorkflowDefinition };
+export type ValidationResult = { valid: boolean; issues: ValidationIssue[] };
+
 export type WorkflowDetail = WorkflowSummary & {
   versions: VersionSummary[];
   draft: WorkflowDefinition | null;
@@ -112,7 +127,100 @@ export const api = {
       ...json(definition),
     }),
   publish: (org: string, id: string) =>
-    request<VersionSummary>(`/api/v1/organizations/${org}/workflows/${id}/publish`, {
+    request<VersionDetail>(`/api/v1/organizations/${org}/workflows/${id}/publish`, {
+      method: "POST",
+    }),
+  getVersion: (org: string, id: string, version: number) =>
+    request<VersionDetail>(`/api/v1/organizations/${org}/workflows/${id}/versions/${version}`),
+  nodeTypes: () => request<NodeType[]>("/api/v1/node-types"),
+  validateDefinition: (definition: unknown) =>
+    request<ValidationResult>("/api/v1/workflow-definitions/validate", {
+      method: "POST",
+      ...json(definition),
+    }),
+};
+
+// ── Executions ────────────────────────────────────────────────────────────────
+
+export type ExecutionStatus =
+  | "CREATED"
+  | "QUEUED"
+  | "RUNNING"
+  | "WAITING"
+  | "PAUSED"
+  | "COMPLETED"
+  | "FAILED"
+  | "CANCELLED"
+  | "TIMED_OUT";
+export type StepStatus =
+  "PENDING" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "SKIPPED" | "CANCELLED";
+export type ExecutionError = { code: string; message: string; node_id?: string | null };
+
+export type ExecutionSummary = {
+  id: string;
+  workflow_id: string;
+  workflow_name: string;
+  workflow_version: number;
+  retry_of_id: string | null;
+  status: ExecutionStatus;
+  trigger_type: "manual" | "webhook" | "schedule";
+  created_at: string;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+  error: ExecutionError | null;
+};
+
+export type ExecutionStep = {
+  node_id: string;
+  node_name: string;
+  node_type: string;
+  status: StepStatus;
+  attempt: number;
+  max_attempts: number;
+  input: unknown;
+  output: unknown;
+  error: ExecutionError | null;
+  output_handle: string | null;
+  started_at: string | null;
+  finished_at: string | null;
+  duration_ms: number | null;
+};
+
+export type ExecutionDetail = ExecutionSummary & {
+  input: unknown;
+  output: unknown;
+  variables: Record<string, unknown>;
+  steps: ExecutionStep[];
+};
+
+export type Page<T> = { items: T[]; next_cursor: string | null };
+
+export const TERMINAL: ExecutionStatus[] = ["COMPLETED", "FAILED", "CANCELLED", "TIMED_OUT"];
+
+export const executions = {
+  run: (org: string, workflowId: string, input: unknown, idempotencyKey: string) =>
+    request<ExecutionDetail>(`/api/v1/organizations/${org}/workflows/${workflowId}/executions`, {
+      method: "POST",
+      headers: { "Idempotency-Key": idempotencyKey },
+      ...json({ input }),
+    }),
+  list: (
+    org: string,
+    params: { workflow_id?: string; status?: ExecutionStatus; cursor?: string; limit?: number },
+  ) => {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(params)) if (v !== undefined) qs.set(k, String(v));
+    return request<Page<ExecutionSummary>>(`/api/v1/organizations/${org}/executions?${qs}`);
+  },
+  get: (org: string, id: string) =>
+    request<ExecutionDetail>(`/api/v1/organizations/${org}/executions/${id}`),
+  cancel: (org: string, id: string) =>
+    request<ExecutionDetail>(`/api/v1/organizations/${org}/executions/${id}/cancel`, {
+      method: "POST",
+    }),
+  retry: (org: string, id: string) =>
+    request<ExecutionDetail>(`/api/v1/organizations/${org}/executions/${id}/retry`, {
       method: "POST",
     }),
 };

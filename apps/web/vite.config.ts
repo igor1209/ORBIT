@@ -10,7 +10,12 @@ export default defineConfig({
   server: {
     port: 5173,
     // Same-origin in dev and prod (Nginx in Docker): no CORS surface.
-    proxy: { "/api": apiTarget, "/health": apiTarget },
+    proxy: {
+      "/api": apiTarget,
+      "/health": apiTarget,
+      "/docs": apiTarget,
+      "/openapi.json": apiTarget,
+    },
   },
   test: { environment: "jsdom", globals: false },
 });

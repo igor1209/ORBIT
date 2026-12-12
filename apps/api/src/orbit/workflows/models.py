@@ -58,6 +58,10 @@ class WorkflowVersion(IdMixin, TimestampMixin, Base):
             name="fk_workflow_versions_workflow_tenant",
         ),
         UniqueConstraint("workflow_id", "version", name="uq_workflow_versions_workflow_version"),
+        # Target for the tenant-consistent composite FK from workflow_executions.
+        UniqueConstraint(
+            "id", "workflow_id", "organization_id", name="uq_workflow_versions_id_workflow_org"
+        ),
         CheckConstraint("version >= 1", name="version_positive"),
         CheckConstraint("state IN ('draft', 'published')", name="state_valid"),
         CheckConstraint(

@@ -11,6 +11,7 @@ from orbit.core.config import Settings, get_settings
 from orbit.core.db import create_engine
 from orbit.core.errors import install_error_handlers
 from orbit.core.logging import configure_logging
+from orbit.execution.router import router as executions_router
 from orbit.health.router import router as health_router
 from orbit.organizations.router import router as organizations_router
 from orbit.workflows.router import router as workflows_router
@@ -31,6 +32,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         engine = create_engine(settings)
         app.state.engine = engine
+        app.state.settings = settings
         app.state.sessionmaker = async_sessionmaker(engine, expire_on_commit=False)
         logger.info("api started", extra={"version": __version__, "env": settings.environment})
         yield
@@ -42,10 +44,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=settings.cors_origins,
             allow_methods=["GET", "POST", "PUT", "DELETE"],
-            allow_headers=["Content-Type"],
+            allow_headers=["Content-Type", "Idempotency-Key"],
         )
     install_error_handlers(app)
     app.include_router(health_router)
     app.include_router(organizations_router)
     app.include_router(workflows_router)
+    app.include_router(executions_router)
     return app

@@ -11,6 +11,8 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from orbit.workflows.node_configs import config_errors
+
 MAX_NODES = 500
 MAX_EDGES = 2000
 _ID = r"^[A-Za-z0-9_-]{1,64}$"
@@ -26,7 +28,7 @@ class NodeCategory(StrEnum):
 class NodeType:
     """Structural contract of a node type: where it may sit in the graph.
 
-    Per-type `config` schemas and executors arrive with the execution engine (Phase 4).
+    Per-type `config` schemas live in `orbit.workflows.node_configs`.
     """
 
     type: str
@@ -90,6 +92,7 @@ class ValidationIssue(BaseModel):
     message: str
     node_id: str | None = None
     edge_id: str | None = None
+    path: str | None = None  # location inside the node's config (`invalid_config` only)
 
 
 def validate_definition(definition: WorkflowDefinition) -> list[ValidationIssue]:
@@ -104,6 +107,11 @@ def validate_definition(definition: WorkflowDefinition) -> list[ValidationIssue]
         nodes[node.id] = node
         if node.type not in NODE_TYPES:
             issues.append(_issue("unknown_node_type", f"Unknown node type '{node.type}'", node.id))
+            continue
+        issues.extend(
+            ValidationIssue(code="invalid_config", message=msg, node_id=node.id, path=path)
+            for path, msg in config_errors(node.type, node.config)
+        )
 
     incoming, outgoing = _check_edges(definition.edges, nodes, issues)
 

@@ -1,3 +1,4 @@
+import math
 import uuid
 from collections.abc import AsyncIterator
 from datetime import datetime
@@ -42,12 +43,20 @@ class TimestampMixin:
     )
 
 
-def create_engine(settings: Settings) -> AsyncEngine:
+def create_engine(settings: Settings, pool_size: int | None = None) -> AsyncEngine:
+    options = (
+        f"-c statement_timeout={settings.database_statement_timeout_ms}"
+        f" -c lock_timeout={settings.database_lock_timeout_ms}"
+    )
     return create_async_engine(
         str(settings.database_url),
-        pool_size=settings.database_pool_size,
+        pool_size=pool_size or settings.database_pool_size,
         pool_pre_ping=True,
-        connect_args={"connect_timeout": int(settings.database_connect_timeout_s)},
+        connect_args={
+            # libpq takes whole seconds; never round a sub-second value down to 0 (= no timeout).
+            "connect_timeout": max(1, math.ceil(settings.database_connect_timeout_s)),
+            "options": options,
+        },
     )
 
 

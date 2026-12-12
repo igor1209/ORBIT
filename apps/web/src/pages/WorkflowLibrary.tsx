@@ -1,87 +1,129 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Plus, Search, Workflow } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
-import { PageHeader } from "../components/AppShell";
+import { useNavigate } from "react-router";
 import { Button } from "../components/ui/Button";
+import { DataTable } from "../components/ui/DataTable";
+import { EmptyState } from "../components/ui/EmptyState";
 import { ErrorNotice, errorMessage } from "../components/ui/ErrorNotice";
 import { TextField } from "../components/ui/Field";
+import { PageHeader } from "../components/ui/PageHeader";
+import { RelativeTime } from "../components/ui/RelativeTime";
+import { SkeletonRows } from "../components/ui/Skeleton";
 import { Badge } from "../components/ui/StatusDot";
+import { toast } from "../components/ui/Toast";
 import { api, type WorkflowSummary } from "../lib/api";
-import { relativeTime } from "../lib/format";
 import { useRequiredOrganization } from "../lib/organization";
+import { useTitle } from "../lib/useTitle";
 
 export function WorkflowLibrary() {
+  useTitle("Workflows");
   const orgId = useRequiredOrganization();
   const [creating, setCreating] = useState(false);
+  const [query, setQuery] = useState("");
   const workflows = useQuery({
     queryKey: ["workflows", orgId],
     queryFn: () => api.listWorkflows(orgId),
   });
+  const q = query.trim().toLowerCase();
+  const rows = (workflows.data ?? []).filter(
+    (w) => !q || w.name.toLowerCase().includes(q) || w.description.toLowerCase().includes(q),
+  );
 
   return (
     <>
       <PageHeader
         title="Workflows"
-        description="Versioned automation definitions. Drafts become immutable versions when published."
+        description="Versioned automations. Drafts become immutable versions when published."
         actions={
-          !creating && (
-            <Button variant="primary" onClick={() => setCreating(true)}>
-              New workflow
-            </Button>
-          )
+          <Button variant="primary" onClick={() => setCreating(true)} disabled={creating}>
+            <Plus aria-hidden className="size-4" />
+            New workflow
+          </Button>
         }
       />
       {creating && <CreateWorkflow orgId={orgId} onCancel={() => setCreating(false)} />}
 
       {workflows.isPending ? (
-        <div className="h-40 animate-pulse rounded-lg border border-line bg-ink-900" />
+        <SkeletonRows />
       ) : workflows.isError ? (
         <ErrorNotice error={workflows.error} onRetry={() => void workflows.refetch()} />
       ) : workflows.data.length === 0 ? (
         !creating && (
-          <div className="rounded-lg border border-dashed border-line-strong px-6 py-14 text-center">
-            <p className="text-[14px] font-medium">No workflows yet</p>
-            <p className="mx-auto mt-1 max-w-sm text-[13px] text-fg-muted">
-              A workflow starts with a trigger and connects steps that the engine runs in order.
-            </p>
-            <Button variant="secondary" className="mt-5" onClick={() => setCreating(true)}>
-              Create your first workflow
-            </Button>
-          </div>
+          <EmptyState
+            icon={Workflow}
+            title="No workflows yet"
+            description="A workflow starts with a trigger and connects steps that the engine runs in order."
+            action={<Button onClick={() => setCreating(true)}>Create your first workflow</Button>}
+          />
         )
       ) : (
-        <ul className="divide-y divide-line overflow-hidden rounded-lg border border-line">
-          {workflows.data.map((w) => (
-            <WorkflowRow key={w.id} workflow={w} />
-          ))}
-        </ul>
+        <>
+          <label className="relative mb-4 block max-w-xs">
+            <span className="sr-only">Search workflows</span>
+            <Search aria-hidden className="absolute top-2.5 left-3 size-4 text-fg-subtle" />
+            <input
+              type="search"
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+              placeholder="Search workflows"
+              className="h-9 w-full rounded-md border border-line bg-ink-900 pr-3 pl-9 text-base placeholder:text-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-flare/70"
+            />
+          </label>
+          {rows.length === 0 ? (
+            <EmptyState
+              icon={Search}
+              title="No matching workflows"
+              description={`Nothing matches “${query.trim()}”.`}
+              action={<Button onClick={() => setQuery("")}>Clear search</Button>}
+            />
+          ) : (
+            <DataTable<WorkflowSummary>
+              caption="Workflows"
+              rows={rows}
+              rowKey={(w) => w.id}
+              rowHref={(w) => `/workflows/${w.id}`}
+              columns={[
+                {
+                  key: "name",
+                  header: "Name",
+                  cell: (w) => (
+                    <span className="block min-w-0">
+                      <span className="block truncate font-medium">{w.name}</span>
+                      {w.description && (
+                        <span className="block truncate text-sm text-fg-muted">
+                          {w.description}
+                        </span>
+                      )}
+                    </span>
+                  ),
+                },
+                {
+                  key: "status",
+                  header: "Status",
+                  className: "w-56",
+                  cell: (w) => (
+                    <span className="flex gap-1.5">
+                      {w.latest_published_version !== null && (
+                        <Badge tone="ok">Published v{w.latest_published_version}</Badge>
+                      )}
+                      {w.has_draft && <Badge tone="warn">Draft</Badge>}
+                    </span>
+                  ),
+                },
+                {
+                  key: "updated",
+                  header: "Updated",
+                  align: "right",
+                  className: "w-32 text-fg-muted max-sm:hidden",
+                  cell: (w) => <RelativeTime iso={w.updated_at} />,
+                },
+              ]}
+            />
+          )}
+        </>
       )}
     </>
-  );
-}
-
-function WorkflowRow({ workflow: w }: { workflow: WorkflowSummary }) {
-  return (
-    <li>
-      <Link
-        to={`/workflows/${w.id}`}
-        className="flex items-center gap-4 bg-ink-900 px-5 py-3.5 transition-colors duration-150 hover:bg-ink-850"
-      >
-        <div className="min-w-0 flex-1">
-          <p className="truncate text-[14px] font-medium">{w.name}</p>
-          {w.description && <p className="truncate text-[12px] text-fg-muted">{w.description}</p>}
-        </div>
-        <div className="flex shrink-0 items-center gap-2">
-          {w.latest_published_version !== null && (
-            <Badge tone="ok">Published v{w.latest_published_version}</Badge>
-          )}
-          {w.has_draft && <Badge tone="warn">Draft</Badge>}
-        </div>
-        <span className="w-24 shrink-0 text-right text-[12px] text-fg-subtle max-sm:hidden">
-          {relativeTime(w.updated_at)}
-        </span>
-      </Link>
-    </li>
   );
 }
 
@@ -94,7 +136,8 @@ function CreateWorkflow({ orgId, onCancel }: { orgId: string; onCancel: () => vo
     mutationFn: () => api.createWorkflow(orgId, name.trim(), description.trim()),
     onSuccess: (wf) => {
       void queryClient.invalidateQueries({ queryKey: ["workflows", orgId] });
-      void navigate(`/workflows/${wf.id}`);
+      toast.success(`Workflow “${wf.name}” created`);
+      void navigate(`/workflows/${wf.id}/edit`);
     },
   });
 
@@ -123,15 +166,15 @@ function CreateWorkflow({ orgId, onCancel }: { orgId: string; onCancel: () => vo
         onChange={(e) => setDescription(e.target.value)}
         maxLength={5000}
       />
-      <div className="flex items-center gap-2 sm:col-span-2">
-        <Button variant="primary" type="submit" disabled={create.isPending}>
-          {create.isPending ? "Creating…" : "Create workflow"}
+      <div className="flex flex-wrap items-center gap-2 sm:col-span-2">
+        <Button variant="primary" type="submit" loading={create.isPending}>
+          Create and open builder
         </Button>
         <Button variant="ghost" type="button" onClick={onCancel}>
           Cancel
         </Button>
         {create.isError && (
-          <p role="alert" className="text-[13px] text-danger">
+          <p role="alert" className="text-base text-danger">
             {errorMessage(create.error)}
           </p>
         )}

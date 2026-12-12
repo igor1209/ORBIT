@@ -1,7 +1,7 @@
 import { useId, type InputHTMLAttributes, type TextareaHTMLAttributes } from "react";
 
 const CONTROL =
-  "w-full rounded-md border border-line bg-ink-900 px-3 text-[13px] text-fg placeholder:text-fg-subtle transition-colors duration-150 hover:border-line-strong focus:border-fg-subtle focus:outline-none aria-[invalid=true]:border-danger";
+  "w-full rounded-md border border-line bg-ink-900 px-3 text-[13px] text-fg placeholder:text-fg-subtle transition-colors duration-150 hover:border-line-strong focus:border-fg-subtle focus-visible:outline-2 focus-visible:outline-offset-0 focus-visible:outline-flare/70 aria-[invalid=true]:border-danger";
 
 type Common = { label: string; hint?: string; error?: string | null };
 

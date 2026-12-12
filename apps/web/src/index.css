@@ -14,15 +14,39 @@
 
   --color-fg: #eceef1;
   --color-fg-muted: #9096a1;
-  --color-fg-subtle: #5f6570;
+  --color-fg-subtle: #7d838e; /* >= 4.5:1 on ink-900/800 */
 
   /* One accent: the "flare" of the orbit mark. */
   --color-flare: #ff6a3d;
   --color-flare-strong: #ff8459;
 
   --color-ok: #3dd68c;
+  --color-info: #5ea2ff;
   --color-warn: #f5b83d;
   --color-danger: #ff5c5c;
+
+  /* Type scale: size / line-height. Body is text-base (13px). */
+  --text-xs: 11px;
+  --text-xs--line-height: 16px;
+  --text-sm: 12px;
+  --text-sm--line-height: 16px;
+  --text-base: 13px;
+  --text-base--line-height: 20px;
+  --text-md: 14px;
+  --text-md--line-height: 20px;
+  --text-lg: 16px;
+  --text-lg--line-height: 24px;
+  --text-xl: 20px;
+  --text-xl--line-height: 28px;
+  --text-2xl: 24px;
+  --text-2xl--line-height: 32px;
+
+  --radius-sm: 4px;
+  --radius-md: 6px;
+  --radius-lg: 8px;
+  --radius-xl: 12px;
+
+  --shadow-overlay: 0 8px 24px rgb(0 0 0 / 0.5);
 
   --ease-out-soft: cubic-bezier(0.2, 0.8, 0.2, 1);
 }

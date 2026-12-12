@@ -59,6 +59,15 @@ services:
     depends_on:
       migrate: { condition: service_completed_successfully }
 
+  worker:
+    build: ./apps/api
+    command: ["python", "-m", "orbit.execution.worker"]
+    environment: *api-env
+    stop_grace_period: 30s
+    healthcheck: { disable: true }  # the image healthcheck probes the API port
+    depends_on:
+      migrate: { condition: service_completed_successfully }
+
   web:
     build: ./apps/web
     ports: ["127.0.0.1:8080:80"]

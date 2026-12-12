@@ -1,7 +1,10 @@
+import logging
 from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
+
+logger = logging.getLogger(__name__)
 
 
 class DomainError(Exception):
@@ -33,3 +36,14 @@ def install_error_handlers(app: FastAPI) -> None:
     async def _domain_error(_: Request, exc: DomainError) -> JSONResponse:
         body = {"error": {"code": exc.code, "message": exc.message, "details": exc.details}}
         return JSONResponse(status_code=exc.status_code, content=body)
+
+    @app.exception_handler(Exception)
+    async def _unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        # Full traceback goes to the log only; the client never sees internals.
+        logger.error(
+            "unhandled error",
+            exc_info=exc,
+            extra={"method": request.method, "path": request.url.path},
+        )
+        body = {"error": {"code": "internal_error", "message": "Internal server error"}}
+        return JSONResponse(status_code=500, content=body)

@@ -7,7 +7,9 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from orbit.core.db import get_session
 from orbit.workflows import service
 from orbit.workflows.definition import NODE_TYPES, WorkflowDefinition, validate_definition
+from orbit.workflows.node_configs import EXECUTABLE_TYPES, NODE_CONFIGS
 from orbit.workflows.schemas import (
+    NodeTypeRead,
     ValidationResult,
     VersionDetail,
     WorkflowCreate,
@@ -20,18 +22,24 @@ Session = Annotated[AsyncSession, Depends(get_session)]
 BASE = "/organizations/{org_id}/workflows"
 
 
-@router.get("/node-types")
-async def node_types() -> list[dict[str, object]]:
-    """Catalog of node types the definition validator accepts."""
+@router.get("/node-types", response_model=list[NodeTypeRead])
+async def node_types() -> list[NodeTypeRead]:
+    """Catalog of node types: graph shape, config JSON Schema and whether it can run."""
     return [
-        {
-            "type": t.type,
-            "category": t.category,
-            "label": t.label,
-            "outputs": list(t.outputs),
-            "accepts_input": t.accepts_input,
-            "multi_input": t.multi_input,
-        }
+        NodeTypeRead(
+            type=t.type,
+            category=t.category,
+            label=t.label,
+            outputs=list(t.outputs),
+            accepts_input=t.accepts_input,
+            multi_input=t.multi_input,
+            executable=t.type in EXECUTABLE_TYPES,
+            config_schema=(
+                NODE_CONFIGS[t.type].model_json_schema(by_alias=True)
+                if t.type in NODE_CONFIGS
+                else None
+            ),
+        )
         for t in NODE_TYPES.values()
     ]
 

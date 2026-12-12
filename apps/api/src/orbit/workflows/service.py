@@ -1,4 +1,6 @@
 import uuid
+from collections.abc import Iterable
+from dataclasses import dataclass
 from datetime import UTC, datetime
 
 from sqlalchemy import func, select
@@ -14,6 +16,24 @@ from orbit.workflows.schemas import (
     WorkflowDetail,
     WorkflowSummary,
 )
+
+# Transactions: the public functions here are called by routers and own their transaction
+# (they commit). The read helpers used by other modules (get_published_definition,
+# get_definition_by_version_id, version_labels) never commit, so they compose inside a
+# caller's transaction.
+
+
+@dataclass(frozen=True, slots=True)
+class PublishedDefinition:
+    version_id: uuid.UUID
+    organization_id: uuid.UUID
+    workflow_id: uuid.UUID
+    version: int
+    definition: WorkflowDefinition
+
+
+_DEFINITION_CACHE: dict[uuid.UUID, PublishedDefinition] = {}
+_DEFINITION_CACHE_MAX = 1024
 
 
 async def create_workflow(
@@ -133,15 +153,96 @@ async def get_version(
     session: AsyncSession, org_id: uuid.UUID, workflow_id: uuid.UUID, version: int
 ) -> VersionDetail:
     row = await session.scalar(
-        select(WorkflowVersion).where(
+        select(WorkflowVersion)
+        .join(
+            Workflow,
+            (Workflow.id == WorkflowVersion.workflow_id)
+            & (Workflow.organization_id == WorkflowVersion.organization_id),
+        )
+        .where(
             WorkflowVersion.organization_id == org_id,
             WorkflowVersion.workflow_id == workflow_id,
             WorkflowVersion.version == version,
+            Workflow.archived_at.is_(None),
         )
     )
     if row is None:
         raise NotFoundError("workflow_version_not_found", "Workflow version not found")
     return _version_detail(row)
+
+
+async def get_published_definition(
+    session: AsyncSession, org_id: uuid.UUID, workflow_id: uuid.UUID, version: int | None
+) -> PublishedDefinition:
+    """The given published version (default: latest) of a live workflow of this tenant."""
+    await _load_workflow(session, org_id, workflow_id)
+    stmt = select(WorkflowVersion.id).where(
+        WorkflowVersion.organization_id == org_id,
+        WorkflowVersion.workflow_id == workflow_id,
+        WorkflowVersion.state == VersionState.PUBLISHED,
+    )
+    if version is None:
+        stmt = stmt.order_by(WorkflowVersion.version.desc()).limit(1)
+    else:
+        stmt = stmt.where(WorkflowVersion.version == version)
+    version_id = await session.scalar(stmt)
+    if version_id is None:
+        message = (
+            "The workflow has no published version"
+            if version is None
+            else f"Version {version} does not exist or is not published"
+        )
+        raise UnprocessableError("no_published_version", message)
+    return await get_definition_by_version_id(session, org_id, version_id)
+
+
+async def get_definition_by_version_id(
+    session: AsyncSession, org_id: uuid.UUID, version_id: uuid.UUID
+) -> PublishedDefinition:
+    """Published versions are immutable, so they are cached per process by id."""
+    cached = _DEFINITION_CACHE.get(version_id)
+    if cached is not None and cached.organization_id == org_id:
+        return cached
+    row = await session.scalar(
+        select(WorkflowVersion).where(
+            WorkflowVersion.id == version_id,
+            WorkflowVersion.organization_id == org_id,
+            WorkflowVersion.state == VersionState.PUBLISHED,
+        )
+    )
+    if row is None:
+        raise NotFoundError("workflow_version_not_found", "Workflow version not found")
+    published = PublishedDefinition(
+        version_id=row.id,
+        organization_id=row.organization_id,
+        workflow_id=row.workflow_id,
+        version=row.version,
+        definition=WorkflowDefinition.model_validate(row.definition),
+    )
+    if len(_DEFINITION_CACHE) >= _DEFINITION_CACHE_MAX:
+        # shortcut: drop-all eviction; switch to an LRU if hit rates ever matter.
+        _DEFINITION_CACHE.clear()
+    _DEFINITION_CACHE[version_id] = published
+    return published
+
+
+async def version_labels(
+    session: AsyncSession, org_id: uuid.UUID, version_ids: Iterable[uuid.UUID]
+) -> dict[uuid.UUID, tuple[str, int]]:
+    """Map version id -> (workflow name, version number) for display."""
+    ids = set(version_ids)
+    if not ids:
+        return {}
+    rows = await session.execute(
+        select(WorkflowVersion.id, Workflow.name, WorkflowVersion.version)
+        .join(
+            Workflow,
+            (Workflow.id == WorkflowVersion.workflow_id)
+            & (Workflow.organization_id == WorkflowVersion.organization_id),
+        )
+        .where(WorkflowVersion.organization_id == org_id, WorkflowVersion.id.in_(ids))
+    )
+    return {vid: (name, number) for vid, name, number in rows.all()}
 
 
 async def _load_workflow(
@@ -193,7 +294,10 @@ def _summary(workflow: Workflow, published: int | None, has_draft: bool) -> Work
 
 def _version_summary(v: WorkflowVersion) -> VersionSummary:
     return VersionSummary(
-        version=v.version, state=v.state, created_at=v.created_at, published_at=v.published_at
+        version=v.version,
+        state=v.state,
+        created_at=v.created_at,
+        published_at=v.published_at,
     )
 
 
