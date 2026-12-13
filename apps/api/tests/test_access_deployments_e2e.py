@@ -216,3 +216,20 @@ async def test_team_environments_deploy_audit_and_revocation(  # noqa: PLR0915 -
     owner_id = next(m["id"] for m in members if m["role"] == "owner")
     r = await client.put(f"{base}/members/{owner_id}", json={"role": "admin"}, headers=owner)
     assert r.status_code == 409
+
+
+async def test_sign_in_lists_only_the_keys_organization(
+    secured: tuple[AsyncClient, Settings], client: AsyncClient
+) -> None:
+    secure_client, settings = secured
+    acme, acme_key = await _bootstrap(settings, "acme")
+    globex, _ = await _bootstrap(settings, "globex")
+
+    assert (await secure_client.get("/api/v1/organizations")).status_code == 401
+    r = await secure_client.get("/api/v1/organizations", headers=acme_key)
+    assert r.status_code == 200
+    assert [o["id"] for o in r.json()] == [acme]
+
+    # Development without auth: the anonymous owner sees every organization.
+    r = await client.get("/api/v1/organizations")
+    assert sorted(o["id"] for o in r.json()) == sorted([acme, globex])
