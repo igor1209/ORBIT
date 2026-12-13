@@ -1,9 +1,10 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Header, Query, Request, Response, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from orbit.ai.schemas import ApprovalDecision, ApprovalRead
 from orbit.core.config import Settings
 from orbit.core.db import get_session
 from orbit.execution import service
@@ -101,3 +102,26 @@ async def retry(
     return await service.retry(
         session, org_id, execution_id, deadline_s=settings.execution_default_deadline_s
     )
+
+
+@router.get("/approvals", response_model=list[ApprovalRead])
+async def list_approvals(
+    org_id: uuid.UUID,
+    session: Session,
+    status_: Annotated[
+        Literal["pending", "approved", "rejected", "cancelled"] | None, Query(alias="status")
+    ] = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+) -> list[ApprovalRead]:
+    rows = await service.list_approvals(session, org_id, status_, limit)
+    return [ApprovalRead.model_validate(a, from_attributes=True) for a in rows]
+
+
+@router.post("/approvals/{approval_id}/decision", response_model=ApprovalRead)
+async def decide(
+    org_id: uuid.UUID, approval_id: uuid.UUID, body: ApprovalDecision, session: Session
+) -> ApprovalRead:
+    approval = await service.decide_approval(
+        session, org_id, approval_id, approve=body.approve, comment=body.comment
+    )
+    return ApprovalRead.model_validate(approval, from_attributes=True)

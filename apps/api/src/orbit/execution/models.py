@@ -189,3 +189,31 @@ class ExecutionEvent(IdMixin, Base):
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False
     )
+
+
+class Approval(IdMixin, TimestampMixin, Base):
+    """A human decision a Request Approval step waits for. One per step."""
+
+    __tablename__ = "approvals"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["execution_id", "organization_id"],
+            ["workflow_executions.id", "workflow_executions.organization_id"],
+            ondelete="CASCADE",
+            name="fk_approvals_execution_tenant",
+        ),
+        UniqueConstraint("execution_id", "node_id", name="uq_approvals_execution_node"),
+        CheckConstraint(
+            _in("status", ["pending", "approved", "rejected", "cancelled"]), name="status_valid"
+        ),
+        Index("ix_approvals_org_status_created", "organization_id", "status", "created_at"),
+    )
+
+    organization_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    execution_id: Mapped[uuid.UUID] = mapped_column(nullable=False)
+    node_id: Mapped[str] = mapped_column(String(64), nullable=False)
+    title: Mapped[str] = mapped_column(String(500), nullable=False)
+    details: Mapped[Any] = mapped_column(JSONB)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default="pending")
+    comment: Mapped[str | None] = mapped_column(String(2000))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

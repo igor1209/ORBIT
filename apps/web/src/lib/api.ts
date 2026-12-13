@@ -154,7 +154,7 @@ export type ExecutionStatus =
   | "CANCELLED"
   | "TIMED_OUT";
 export type StepStatus =
-  "PENDING" | "QUEUED" | "RUNNING" | "COMPLETED" | "FAILED" | "SKIPPED" | "CANCELLED";
+  "PENDING" | "QUEUED" | "RUNNING" | "WAITING" | "COMPLETED" | "FAILED" | "SKIPPED" | "CANCELLED";
 export type ExecutionError = { code: string; message: string; node_id?: string | null };
 
 export type ExecutionSummary = {
@@ -249,4 +249,91 @@ export const data = {
     request<DataRecord[]>(
       `/api/v1/organizations/${org}/collections/${encodeURIComponent(collection)}/records`,
     ),
+};
+
+// ---- AI ----
+
+export type Credential = { id: string; name: string; provider: "anthropic"; created_at: string };
+export type ModelInfo = {
+  provider: string;
+  id: string;
+  label: string;
+  tools: boolean;
+  max_output_tokens: number;
+  input_price: number;
+  output_price: number;
+};
+export type ToolSpec = { name: string; description: string };
+export type AgentInput = {
+  description: string;
+  instructions: string;
+  provider: "anthropic";
+  model: string;
+  credential_id: string | null;
+  tools: string[];
+  delegates: string[];
+  max_iterations: number;
+  max_tool_calls: number;
+  max_output_tokens: number;
+  status: "active" | "paused";
+};
+export type Agent = AgentInput & {
+  id: string;
+  name: string;
+  created_at: string;
+  updated_at: string;
+  ready: boolean;
+  problems: string[];
+};
+export type UsageRow = {
+  agent: string | null;
+  model: string;
+  calls: number;
+  errors: number;
+  input_tokens: number;
+  output_tokens: number;
+  avg_latency_ms: number;
+  estimated_cost_usd: number | null;
+};
+export type Approval = {
+  id: string;
+  execution_id: string;
+  node_id: string;
+  title: string;
+  details: unknown;
+  status: "pending" | "approved" | "rejected" | "cancelled";
+  comment: string | null;
+  created_at: string;
+  decided_at: string | null;
+};
+
+const orgPath = (org: string) => `/api/v1/organizations/${org}`;
+
+export const ai = {
+  models: () => request<ModelInfo[]>("/api/v1/ai/models"),
+  tools: () => request<ToolSpec[]>("/api/v1/ai/tools"),
+  credentials: (org: string) => request<Credential[]>(`${orgPath(org)}/credentials`),
+  createCredential: (org: string, body: { name: string; provider: "anthropic"; secret: string }) =>
+    request<Credential>(`${orgPath(org)}/credentials`, { method: "POST", ...json(body) }),
+  deleteCredential: (org: string, id: string) =>
+    request<null>(`${orgPath(org)}/credentials/${id}`, { method: "DELETE" }),
+  agents: (org: string) => request<Agent[]>(`${orgPath(org)}/agents`),
+  agent: (org: string, id: string) => request<Agent>(`${orgPath(org)}/agents/${id}`),
+  createAgent: (org: string, body: AgentInput & { name: string }) =>
+    request<Agent>(`${orgPath(org)}/agents`, { method: "POST", ...json(body) }),
+  updateAgent: (org: string, id: string, body: AgentInput) =>
+    request<Agent>(`${orgPath(org)}/agents/${id}`, { method: "PUT", ...json(body) }),
+  testAgent: (org: string, id: string, task: string) =>
+    request<{ answer: string; trace: unknown[] }>(`${orgPath(org)}/agents/${id}/test`, {
+      method: "POST",
+      ...json({ task }),
+    }),
+  usage: (org: string) => request<UsageRow[]>(`${orgPath(org)}/ai/usage`),
+  approvals: (org: string, status?: Approval["status"]) =>
+    request<Approval[]>(`${orgPath(org)}/approvals${status ? `?status=${status}` : ""}`),
+  decide: (org: string, id: string, approve: boolean, comment: string | null) =>
+    request<Approval>(`${orgPath(org)}/approvals/${id}/decision`, {
+      method: "POST",
+      ...json({ approve, comment }),
+    }),
 };

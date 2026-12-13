@@ -1,3 +1,4 @@
+import base64
 import os
 from collections.abc import AsyncIterator
 
@@ -8,6 +9,8 @@ from asgi_lifespan import LifespanManager
 from httpx import ASGITransport, AsyncClient
 from sqlalchemy import create_engine, text
 
+import orbit.ai.models
+import orbit.datastore.models
 import orbit.execution.models
 import orbit.organizations.models
 import orbit.workflows.models  # noqa: F401  (register every table in Base.metadata)
@@ -53,6 +56,7 @@ def settings(migrated_database: str) -> Settings:
         log_json=False,
         http_allow_private=True,  # the tests' HTTP server listens on 127.0.0.1
         worker_lease_s=5,
+        secret_key=base64.b64encode(os.urandom(32)).decode(),
     )
 
 

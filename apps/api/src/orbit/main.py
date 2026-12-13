@@ -7,6 +7,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.ext.asyncio import async_sessionmaker
 
 from orbit import __version__
+from orbit.ai.router import router as ai_router
 from orbit.core.config import Settings, get_settings
 from orbit.core.db import create_engine
 from orbit.core.errors import install_error_handlers
@@ -55,4 +56,5 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(executions_router)
     app.include_router(webhooks_router)
     app.include_router(data_router)
+    app.include_router(ai_router)
     return app

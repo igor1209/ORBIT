@@ -72,6 +72,14 @@ Append-only (sem `updated_at`): `type`, `node_id`, `attempt`, `data`. Índice `(
 - `workflows.webhook_token_hash` (`bytea(32)`, único, nulo = webhook desligado): SHA-256 do token público.
 - `data_records`: `organization_id` (FK `RESTRICT`), `collection` (64), `key` (500), `data` jsonb. `UNIQUE (organization_id, collection, key)`; índice `(organization_id, collection, updated_at)`. Escrito pelo nó Data Store via upsert.
 
+## Implementado (migração `0004`, ADR-0006)
+
+- `credentials`: `name` único por organização, `provider` (`anthropic`), `ciphertext` (nonce + AES-256-GCM; AAD = org id + credential id).
+- `agents`: configuração do agente; `UNIQUE (organization_id, name)`; FK composta `(credential_id, organization_id)` → `credentials` `RESTRICT`.
+- `ai_calls`: ledger append-only por chamada de modelo (tokens, latência, status, ferramentas pedidas, `execution_id`/`node_id`).
+- `approvals`: uma por step; FK `(execution_id, organization_id)` `CASCADE`; status `pending|approved|rejected|cancelled`.
+- `execution_steps.status` aceita `WAITING`.
+
 ## Planejado
 
 | Entidade | Fase | Notas |

@@ -6,6 +6,7 @@ from typing import Any
 from pydantic import BaseModel
 from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
+from orbit.core.config import Settings
 from orbit.core.http import Resolver, system_resolver
 from orbit.execution.expressions import Scope
 
@@ -21,6 +22,7 @@ class NodeContext:
     resolver: Resolver = system_resolver
     organization_id: uuid.UUID | None = None
     sessionmaker: async_sessionmaker[AsyncSession] | None = None
+    settings: Settings | None = None
 
     @property
     def idempotency_key(self) -> str:
@@ -35,6 +37,8 @@ class NodeResult:
     variables: dict[str, Any] = field(default_factory=dict)
     # Extra context recorded on the step.completed event (already redacted).
     event_data: dict[str, Any] = field(default_factory=dict)
+    # Pause the step (WAITING) until a human decides; `output` becomes the approval request.
+    waiting: bool = False
 
 
 class NodeError(Exception):

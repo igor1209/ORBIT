@@ -1,7 +1,7 @@
 from functools import lru_cache
 from typing import Literal, Self
 
-from pydantic import Field, PostgresDsn, model_validator
+from pydantic import Field, PostgresDsn, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -31,6 +31,10 @@ class Settings(BaseSettings):
     worker_sweep_interval_s: float = Field(default=5.0, gt=0)
     worker_shutdown_grace_s: float = Field(default=25.0, ge=0)
     execution_default_deadline_s: int = Field(default=3600, ge=1, le=7 * 24 * 3600)
+
+    # Base64 of 32 random bytes; encrypts stored credentials (AES-256-GCM). Unset: the
+    # credentials vault and AI agents are unavailable.
+    secret_key: SecretStr | None = None
 
     # Lets the HTTP Request node reach private/loopback addresses. Tests and local demos only.
     http_allow_private: bool = False

@@ -4,6 +4,9 @@ import { WorkflowBuilderPage } from "./features/builder/WorkflowBuilderPage";
 import { ExecutionInspector } from "./features/executions/ExecutionInspector";
 import { ExecutionList } from "./features/executions/ExecutionList";
 import { useActiveOrganization } from "./lib/organization";
+import { AgentEditor } from "./features/ai/AgentEditor";
+import { AgentsPage } from "./features/ai/AgentsPage";
+import { ApprovalsPage } from "./features/ai/ApprovalsPage";
 import { DataCollections } from "./pages/DataCollections";
 import { NodeCatalog } from "./pages/NodeCatalog";
 import { NotFound, RouteError } from "./pages/NotFound";
@@ -30,6 +33,10 @@ const router = createBrowserRouter([
       { path: "executions", element: <ExecutionList /> },
       { path: "executions/:executionId", element: <ExecutionInspector /> },
       { path: "data", element: <DataCollections /> },
+      { path: "ai/agents", element: <AgentsPage /> },
+      { path: "ai/agents/new", element: <AgentEditor /> },
+      { path: "ai/agents/:agentId", element: <AgentEditor /> },
+      { path: "approvals", element: <ApprovalsPage /> },
       { path: "developer/nodes", element: <NodeCatalog /> },
       { path: "settings/organization", element: <OrganizationSettings /> },
       { path: "*", element: <NotFound /> },

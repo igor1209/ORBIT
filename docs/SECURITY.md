@@ -14,6 +14,9 @@
 | SSRF | Implementado em `orbit/core/http.py`: resolve DNS e bloqueia qualquer IP não global (privado, loopback, link-local, metadata, ranges IPv6 de transição), conecta no IP resolvido (anti DNS rebinding) mantendo SNI/TLS, revalida cada redirect, limita request a 256 KiB e resposta a 1 MiB. `ORBIT_HTTP_ALLOW_PRIVATE` só para testes; recusado em staging/production |
 | Webhooks | Token de 256 bits (`secrets.token_urlsafe(32)`), guardado só como SHA-256, exibido uma vez; troca invalida o anterior; 404 uniforme; corpo ≤ 256 KiB lido em stream; resposta síncrona expõe só `code`/`message` do erro. **Falta rate limit** (Redis) e assinatura HMAC |
 | Expressões | Linguagem própria sem `eval`: referências percorrem apenas dict/list, sem acesso a atributos Python; sem regex |
+| Credenciais | Cofre AES-256-GCM com chave `ORBIT_SECRET_KEY` fora do banco; AAD amarra a cifra à organização e à credencial; segredo só sai decifrado no worker, na chamada ao provedor; API devolve só metadados |
+| Agentes | Ferramentas só se listadas no agente (checado no código, não no prompt); delegação só para agentes listados, mesma organização, profundidade ≤ 2; orçamento de chamadas de modelo e ferramenta por nó; limite de iterações; resultados de ferramentas entram como dados, com instrução de sistema para não segui-los |
+| Aprovação humana | Step em `WAITING` só sai por decisão na API (`approval_closed` se já decidida); agente não tem ferramenta de decisão. **Falta**: autenticação, ou seja, qualquer um com acesso à API decide |
 | Segredos em workflows | **Ainda em texto puro** dentro da definição (ex.: header `Authorization` no nó HTTP) até o cofre de credenciais (Fase 5). Headers sensíveis são redigidos nos eventos e erros persistidos |
 
 ## Ativos

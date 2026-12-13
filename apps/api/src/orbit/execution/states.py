@@ -19,6 +19,7 @@ class StepStatus(StrEnum):
     PENDING = "PENDING"
     QUEUED = "QUEUED"
     RUNNING = "RUNNING"
+    WAITING = "WAITING"  # paused for a human decision; no claim, no lease
     COMPLETED = "COMPLETED"
     FAILED = "FAILED"
     SKIPPED = "SKIPPED"
@@ -42,7 +43,9 @@ EXECUTION_TERMINAL = frozenset(
 STEP_TERMINAL = frozenset(
     {StepStatus.COMPLETED, StepStatus.FAILED, StepStatus.SKIPPED, StepStatus.CANCELLED}
 )
-STEP_ACTIVE = frozenset({StepStatus.PENDING, StepStatus.QUEUED, StepStatus.RUNNING})
+STEP_ACTIVE = frozenset(
+    {StepStatus.PENDING, StepStatus.QUEUED, StepStatus.RUNNING, StepStatus.WAITING}
+)
 
 EXECUTION_TRANSITIONS: dict[ExecutionStatus, frozenset[ExecutionStatus]] = {
     ExecutionStatus.RUNNING: frozenset(EXECUTION_TERMINAL),
@@ -52,8 +55,15 @@ STEP_TRANSITIONS: dict[StepStatus, frozenset[StepStatus]] = {
     StepStatus.QUEUED: frozenset({StepStatus.RUNNING, StepStatus.CANCELLED}),
     # RUNNING -> QUEUED is a scheduled retry or a reclaimed lease.
     StepStatus.RUNNING: frozenset(
-        {StepStatus.COMPLETED, StepStatus.FAILED, StepStatus.QUEUED, StepStatus.CANCELLED}
+        {
+            StepStatus.COMPLETED,
+            StepStatus.FAILED,
+            StepStatus.QUEUED,
+            StepStatus.CANCELLED,
+            StepStatus.WAITING,
+        }
     ),
+    StepStatus.WAITING: frozenset({StepStatus.COMPLETED, StepStatus.CANCELLED}),
 }
 
 

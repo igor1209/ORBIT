@@ -1,5 +1,7 @@
 import {
   Activity,
+  Bot,
+  CheckCircle2,
   BookOpen,
   Boxes,
   Database,
@@ -27,6 +29,13 @@ export const NAV: NavGroup[] = [
     items: [
       { label: "Executions", to: "/executions", icon: Activity },
       { label: "Data", to: "/data", icon: Database },
+    ],
+  },
+  {
+    label: "AI",
+    items: [
+      { label: "Agents", to: "/ai/agents", icon: Bot },
+      { label: "Approvals", to: "/approvals", icon: CheckCircle2 },
     ],
   },
   {

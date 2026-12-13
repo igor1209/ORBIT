@@ -25,7 +25,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from orbit.core.errors import ConflictError, NotFoundError, UnprocessableError
 from orbit.execution import graph
 from orbit.execution.graph import StepView
-from orbit.execution.models import ExecutionEvent, ExecutionStep, WorkflowExecution
+from orbit.execution.models import Approval, ExecutionEvent, ExecutionStep, WorkflowExecution
 from orbit.execution.schemas import (
     ExecutionDetail,
     ExecutionEventRead,
@@ -380,6 +380,110 @@ async def complete_step(
     )
     await _advance(session, execution)
     return True
+
+
+async def wait_step(
+    session: AsyncSession, step: ClaimedStep, worker_id: str, *, request: dict[str, Any]
+) -> bool:
+    """Park a step in WAITING and open its approval. The worker lets go of it entirely."""
+    execution = await _lock_execution(session, step.execution_id)
+    if execution is None or execution.status != ExecutionStatus.RUNNING:
+        return False
+    check_step(StepStatus.RUNNING, StepStatus.WAITING)
+    parked = await _cas_step(
+        session,
+        step.id,
+        _claim_guard(worker_id, step.attempt),
+        status=StepStatus.WAITING,
+        output=request,
+    )
+    if not parked:
+        return False
+    session.add(
+        Approval(
+            organization_id=step.organization_id,
+            execution_id=step.execution_id,
+            node_id=step.node_id,
+            title=request["title"],
+            details=request.get("details"),
+        )
+    )
+    _event(
+        session,
+        step.organization_id,
+        step.execution_id,
+        "step.waiting",
+        step.node_id,
+        step.attempt,
+        {"title": request["title"]},
+    )
+    return True
+
+
+async def decide_approval(
+    session: AsyncSession,
+    org_id: uuid.UUID,
+    approval_id: uuid.UUID,
+    *,
+    approve: bool,
+    comment: str | None,
+) -> Approval:
+    """Record a human decision and resume the graph down `approved` or `rejected`."""
+    approval = await session.scalar(
+        select(Approval).where(Approval.id == approval_id, Approval.organization_id == org_id)
+    )
+    if approval is None:
+        raise NotFoundError("approval_not_found", "Approval not found")
+    execution = await _lock_execution(session, approval.execution_id)
+    await session.refresh(approval, with_for_update=True)
+    if approval.status != "pending" or execution is None:
+        raise ConflictError("approval_closed", f"This approval is already {approval.status}")
+    if execution.status != ExecutionStatus.RUNNING:
+        raise ConflictError("approval_closed", "The execution is no longer running")
+    decision = "approved" if approve else "rejected"
+    check_step(StepStatus.WAITING, StepStatus.COMPLETED)
+    step_id = await session.scalar(
+        select(ExecutionStep.id).where(
+            ExecutionStep.execution_id == execution.id, ExecutionStep.node_id == approval.node_id
+        )
+    )
+    assert step_id is not None  # noqa: S101 - the approval was created from this step
+    resumed = await _cas_step(
+        session,
+        step_id,
+        [ExecutionStep.status == StepStatus.WAITING],
+        status=StepStatus.COMPLETED,
+        output={"decision": decision, "comment": comment, "title": approval.title},
+        output_handle=decision,
+    )
+    if not resumed:  # pragma: no cover - the execution lock serializes decisions
+        raise ConflictError("approval_closed", "The step is no longer waiting")
+    approval.status = decision
+    approval.comment = comment
+    approval.decided_at = datetime.now(UTC)
+    _event(
+        session,
+        org_id,
+        execution.id,
+        "step.completed",
+        approval.node_id,
+        None,
+        {"handle": decision, "approval_id": str(approval.id), "comment": comment},
+    )
+    await _advance(session, execution)
+    await session.commit()
+    return approval
+
+
+async def list_approvals(
+    session: AsyncSession, org_id: uuid.UUID, status: str | None, limit: int
+) -> list[Approval]:
+    await get_organization(session, org_id)
+    stmt = select(Approval).where(Approval.organization_id == org_id)
+    if status is not None:
+        stmt = stmt.where(Approval.status == status)
+    rows = await session.scalars(stmt.order_by(Approval.created_at.desc()).limit(limit))
+    return list(rows.all())
 
 
 async def schedule_retry(
@@ -806,6 +910,12 @@ async def _finish_execution(
         .values(
             status=StepStatus.CANCELLED, claimed_by=None, claimed_until=None, finished_at=func.now()
         )
+        .execution_options(synchronize_session=False)
+    )
+    await session.execute(
+        update(Approval)
+        .where(Approval.execution_id == execution.id, Approval.status == "pending")
+        .values(status="cancelled", decided_at=func.now())
         .execution_options(synchronize_session=False)
     )
     _event(

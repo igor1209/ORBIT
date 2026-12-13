@@ -265,6 +265,20 @@ class DataStoreConfig(_Config):
         return self
 
 
+class AgentNodeConfig(_Config):
+    agent: str = Field(pattern=r"^[A-Za-z0-9_-]{1,64}$")  # agent name in this organization
+    task: TemplateStr = Field(min_length=1, max_length=20_000)
+    timeout_s: int = Field(default=120, ge=5, le=600)
+    # Budget shared by the agent and every agent it delegates to.
+    max_model_calls: int = Field(default=20, ge=1, le=100)
+    max_tool_calls: int = Field(default=20, ge=0, le=200)
+
+
+class ApprovalConfig(_Config):
+    title: TemplateStr = Field(min_length=1, max_length=500)
+    details: Template = None
+
+
 # Types with a schema have their config validated. Types without one accept any config
 # (schedule triggers and database queries are not executable yet).
 NODE_CONFIGS: dict[str, type[BaseModel]] = {
@@ -278,6 +292,8 @@ NODE_CONFIGS: dict[str, type[BaseModel]] = {
     "data.transform": TransformConfig,
     "data.http_request": HttpRequestConfig,
     "data.store": DataStoreConfig,
+    "ai.agent": AgentNodeConfig,
+    "human.approval": ApprovalConfig,
 }
 
 # data.database_query is deliberately not executable: running SQL on behalf of a tenant needs

@@ -4,6 +4,7 @@ name: orbit
 x-api-env: &api-env
   ORBIT_ENVIRONMENT: development
   ORBIT_LOG_LEVEL: ${ORBIT_LOG_LEVEL:-INFO}
+  ORBIT_SECRET_KEY: ${ORBIT_SECRET_KEY:-}
   ORBIT_DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
 
 services:

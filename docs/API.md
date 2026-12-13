@@ -115,3 +115,26 @@ Resposta conforme `config.respond` do Webhook Trigger:
 ## Nós executáveis
 
 `trigger.manual`, `logic.condition`, `logic.delay`, `logic.merge`, `data.validate`, `data.set_variable`, `data.transform`, `data.http_request` (com `retry`, proteção SSRF, `Idempotency-Key` por tentativa em métodos ≠ GET), `trigger.webhook`, `data.store`. Ainda não executam: `trigger.schedule`, `data.database_query`.
+
+## IA: credenciais, agentes, aprovações (ADR-0006)
+
+Prefixo `/api/v1/organizations/{org}` salvo indicação.
+
+| Método | Caminho | Notas |
+|---|---|---|
+| GET | `/api/v1/ai/models` | catálogo: `provider, id, label, tools, max_output_tokens, input_price, output_price` (USD/1M, preço de tabela) |
+| GET | `/api/v1/ai/tools` | ferramentas registradas (`name, description, input_schema`) |
+| POST | `/credentials` | `{name, provider: "anthropic", secret}` → `201 {id, name, provider, created_at}`. O segredo nunca volta. `503 vault_unavailable` sem `ORBIT_SECRET_KEY` |
+| GET / DELETE | `/credentials`, `/credentials/{id}` | `409 credential_in_use` se um agente usa |
+| POST / GET | `/agents` | `{name, description, instructions, provider, model, credential_id, tools[], delegates[], max_iterations, max_tool_calls, max_output_tokens, status}`; resposta inclui `ready` e `problems`. Ferramenta, delegado ou credencial de outra organização → `422` |
+| GET / PUT | `/agents/{id}` | PUT substitui a configuração (o nome é fixo) |
+| POST | `/agents/{id}/test` | playground: `{task}` → `{answer, trace}`; chama o modelo de verdade e conta no uso |
+| GET | `/ai/usage?days=30` | por agente e modelo: `calls, errors, input_tokens, output_tokens, avg_latency_ms, estimated_cost_usd` (estimativa; `null` se modelo desconhecido) |
+| GET | `/approvals?status=pending\|approved\|rejected\|cancelled` | |
+| POST | `/approvals/{id}/decision` | `{approve, comment?}`. Retoma a execução pela saída `approved`/`rejected`. Já decidida, cancelada ou execução encerrada → `409 approval_closed` |
+
+**Nó `ai.agent`**: `{agent (nome), task (template), timeout_s ≤ 600, max_model_calls, max_tool_calls}`. Saída `{agent, answer, trace}`; erros (`agent_iteration_limit`, `ai_budget_exhausted`, `missing_credential`, `model_refusal`, `provider_*`) vão para a saída `error` se ligada.
+
+**Nó `human.approval`**: `{title (template), details (template)}`. Saídas `approved` e `rejected`; a saída do step é `{decision, comment, title}`.
+
+**Ferramentas de agente**: `http_get` (com a proteção SSRF), `record_get`, `record_put` (Data Store da organização) e `delegate_to_agent`, que só aparece quando o agente tem delegados. Uma ferramenta não autorizada volta ao modelo como `tool_result` de erro e não é executada.

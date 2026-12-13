@@ -9,6 +9,7 @@ import { RelativeTime } from "../components/ui/RelativeTime";
 import { Section } from "../components/ui/Section";
 import { Skeleton } from "../components/ui/Skeleton";
 import { api } from "../lib/api";
+import { CredentialsSection } from "../features/ai/CredentialsSection";
 import { forgetOrganization, useRequiredOrganization } from "../lib/organization";
 import { useTitle } from "../lib/useTitle";
 
@@ -43,6 +44,7 @@ export function OrganizationSettings() {
             )}
           </div>
         </Section>
+        <CredentialsSection orgId={orgId} />
         <Section title="This browser">
           <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-line bg-ink-900 p-5">
             <p className="max-w-md text-base text-fg-muted">

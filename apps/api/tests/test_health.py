@@ -39,3 +39,15 @@ def test_refuses_to_start_in_production_without_auth() -> None:
     settings = Settings(environment="production", database_url="postgresql+psycopg://x@h/db")
     with pytest.raises(RuntimeError, match="Authentication is not implemented"):
         create_app(settings)
+
+
+def test_app_imports_in_a_fresh_interpreter() -> None:
+    """The test session imports modules in its own order; uvicorn starts from orbit.main."""
+    import subprocess  # noqa: PLC0415
+    import sys  # noqa: PLC0415
+
+    for module in ("orbit.main", "orbit.execution.worker"):
+        result = subprocess.run(  # noqa: S603
+            [sys.executable, "-c", f"import {module}"], capture_output=True, text=True, check=False
+        )
+        assert result.returncode == 0, result.stderr

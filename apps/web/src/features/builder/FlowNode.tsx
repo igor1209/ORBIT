@@ -1,5 +1,5 @@
 import { Handle, Position, type NodeProps } from "@xyflow/react";
-import { Box, Database, GitBranch, Zap } from "lucide-react";
+import { Bot, Box, Database, GitBranch, UserCheck, Zap } from "lucide-react";
 import { useNodeTypes } from "./api";
 import type { OrbitNode } from "./convert";
 import { useBuilderStore } from "./store";
@@ -9,6 +9,8 @@ export function CategoryIcon({ category }: { category: string | undefined }) {
   if (category === "trigger") return <Zap {...props} />;
   if (category === "logic") return <GitBranch {...props} />;
   if (category === "data") return <Database {...props} />;
+  if (category === "ai") return <Bot {...props} />;
+  if (category === "human") return <UserCheck {...props} />;
   return <Box {...props} />;
 }
 

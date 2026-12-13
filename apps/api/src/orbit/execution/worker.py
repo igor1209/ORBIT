@@ -36,7 +36,12 @@ from orbit.execution.executors import (
 )
 from orbit.execution.expressions import ExpressionError
 from orbit.execution.service import ClaimedStep, StepContext
-from orbit.workflows.node_configs import HttpRequestConfig, RetryPolicy, parse_config
+from orbit.workflows.node_configs import (
+    AgentNodeConfig,
+    HttpRequestConfig,
+    RetryPolicy,
+    parse_config,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -164,6 +169,9 @@ class Worker:
         ctx: StepContext,
         outcome: NodeResult | NodeError,
     ) -> None:
+        if isinstance(outcome, NodeResult) and outcome.waiting:
+            await service.wait_step(session, step, self.id, request=outcome.output)
+            return
         if isinstance(outcome, NodeResult):
             await service.complete_step(
                 session,
@@ -237,12 +245,13 @@ class Worker:
             resolver=self.resolver,
             organization_id=step.organization_id,
             sessionmaker=self.sessionmaker,
+            settings=self.settings,
         )
-        timeout = (
-            config.timeout_s + HTTP_TIMEOUT_MARGIN_S
-            if isinstance(config, HttpRequestConfig)
-            else DEFAULT_TIMEOUT_S
-        )
+        timeout = DEFAULT_TIMEOUT_S
+        if isinstance(config, HttpRequestConfig):
+            timeout = config.timeout_s + HTTP_TIMEOUT_MARGIN_S
+        elif isinstance(config, AgentNodeConfig):
+            timeout = config.timeout_s
         try:
             async with asyncio.timeout(timeout):
                 return await executor(node_ctx, config)

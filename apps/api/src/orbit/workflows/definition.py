@@ -22,6 +22,8 @@ class NodeCategory(StrEnum):
     TRIGGER = "trigger"
     LOGIC = "logic"
     DATA = "data"
+    AI = "ai"
+    HUMAN = "human"
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +54,10 @@ NODE_TYPES: dict[str, NodeType] = {
         NodeType("data.set_variable", NodeCategory.DATA, "Set Variable", ("out",)),
         NodeType("data.transform", NodeCategory.DATA, "Transform Data", ("out",)),
         NodeType("data.http_request", NodeCategory.DATA, "HTTP Request", ("out", "error")),
+        NodeType("ai.agent", NodeCategory.AI, "AI Agent", ("out", "error")),
+        NodeType(
+            "human.approval", NodeCategory.HUMAN, "Request Approval", ("approved", "rejected")
+        ),
         NodeType("data.store", NodeCategory.DATA, "Data Store", ("out", "error")),
         NodeType("data.database_query", NodeCategory.DATA, "Database Query", ("out", "error")),
     )

@@ -1,6 +1,7 @@
 """Executor registry: node type -> coroutine(ctx, parsed config) -> NodeResult."""
 
 from orbit.execution.executors import builtin
+from orbit.execution.executors.ai import ai_agent, request_approval
 from orbit.execution.executors.base import Executor, NodeContext, NodeError, NodeResult
 from orbit.execution.executors.datastore import data_store
 from orbit.execution.executors.http import http_request
@@ -14,6 +15,8 @@ EXECUTORS: dict[str, Executor] = {
     "data.transform": builtin.transform,
     "data.http_request": http_request,
     "data.store": data_store,
+    "ai.agent": ai_agent,
+    "human.approval": request_approval,
 }
 
 DEFAULT_TIMEOUT_S = 30.0
