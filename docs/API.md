@@ -138,3 +138,22 @@ Prefixo `/api/v1/organizations/{org}` salvo indicação.
 **Nó `human.approval`**: `{title (template), details (template)}`. Saídas `approved` e `rejected`; a saída do step é `{decision, comment, title}`.
 
 **Ferramentas de agente**: `http_get` (com a proteção SSRF), `record_get`, `record_put` (Data Store da organização) e `delegate_to_agent`, que só aparece quando o agente tem delegados. Uma ferramenta não autorizada volta ao modelo como `tool_result` de erro e não é executada.
+
+## Acesso, ambientes e deploys (ADR-0007)
+
+**Autenticação:** `Authorization: Bearer orbit_…`. `401 unauthenticated` para chave ausente (com `ORBIT_AUTH_REQUIRED`), inválida, expirada ou revogada. `403 forbidden` para papel insuficiente. Uma chave usada em outra organização recebe `404`. Sem `ORBIT_AUTH_REQUIRED`, uma requisição sem chave age como owner anônimo (só em development).
+
+| Método | Caminho (`/api/v1/organizations/{org}`) | Papel | Notas |
+|---|---|---|---|
+| GET / POST | `/members` | admin | `{email, name, role}`. Não se concede papel acima do próprio |
+| PUT | `/members/{id}` | admin | `{role, status: active\|removed}`. `409 last_owner` |
+| GET / POST | `/api-keys` | admin | POST `{name, member_id, role, expires_in_days}` devolve `token` uma única vez |
+| DELETE | `/api-keys/{id}` | admin | revoga; a linha é mantida |
+| GET | `/audit?resource_id&before&limit` | admin | mais novos primeiro; paginação por `before=<created_at>` |
+| GET | `/environments/variables` | viewer | `{global, development, staging, production}` |
+| PUT | `/environments/{scope}/variables` | admin | objeto JSON; substitui o escopo inteiro |
+| GET / POST | `/workflows/{id}/deployments` | viewer / developer | POST `{environment, version, note}`. Produção: admin e `422 promotion_required` se a versão não passou por staging |
+| GET | `/workflows/{id}/compare?base=&target=` | viewer | `nodes_added/removed/changed`, `edges_added/removed` |
+| POST | `/workflows/{id}/executions` | operator | novo campo `environment`: roda a versão implantada (`422 not_deployed`) com `vars` = global + ambiente |
+
+Papéis padrão: GET exige viewer; escrita exige developer; executar, cancelar, reexecutar e decidir aprovação exigem operator; credenciais, membros, chaves, variáveis, auditoria e deploy em produção exigem admin.

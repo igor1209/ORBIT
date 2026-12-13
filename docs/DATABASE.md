@@ -80,6 +80,15 @@ Append-only (sem `updated_at`): `type`, `node_id`, `attempt`, `data`. Índice `(
 - `approvals`: uma por step; FK `(execution_id, organization_id)` `CASCADE`; status `pending|approved|rejected|cancelled`.
 - `execution_steps.status` aceita `WAITING`.
 
+## Implementado (migração `0005`, ADR-0007)
+
+- `members`: `UNIQUE (organization_id, email)`, papel e status (`removed` mantém o histórico).
+- `api_keys`: `token_hash` SHA-256 único, prefixo, papel, `expires_at`, `last_used_at`, `revoked_at`; FK composta para `members` (mesmo tenant).
+- `audit_events`: append-only, índice `(organization_id, created_at)`.
+- `environment_variables`: uma linha por `(organization_id, scope)`.
+- `deployments`: append-only; FK composta `(workflow_version_id, workflow_id, organization_id)`; índice `(workflow_id, environment, created_at)`.
+- `workflow_executions.environment` (nulo = execução sem ambiente).
+
 ## Planejado
 
 | Entidade | Fase | Notas |

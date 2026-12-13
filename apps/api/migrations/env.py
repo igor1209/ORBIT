@@ -4,8 +4,10 @@ from alembic import context
 from sqlalchemy import create_engine
 
 # Import every model module so autogenerate sees the full metadata.
+import orbit.access.models
 import orbit.ai.models
 import orbit.datastore.models
+import orbit.deployments.models
 import orbit.execution.models
 import orbit.organizations.models
 import orbit.workflows.models  # noqa: F401

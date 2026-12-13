@@ -4,6 +4,7 @@ import { WorkflowBuilderPage } from "./features/builder/WorkflowBuilderPage";
 import { ExecutionInspector } from "./features/executions/ExecutionInspector";
 import { ExecutionList } from "./features/executions/ExecutionList";
 import { useActiveOrganization } from "./lib/organization";
+import { AuditPage } from "./features/access/AuditPage";
 import { AgentEditor } from "./features/ai/AgentEditor";
 import { AgentsPage } from "./features/ai/AgentsPage";
 import { ApprovalsPage } from "./features/ai/ApprovalsPage";
@@ -37,6 +38,7 @@ const router = createBrowserRouter([
       { path: "ai/agents/new", element: <AgentEditor /> },
       { path: "ai/agents/:agentId", element: <AgentEditor /> },
       { path: "approvals", element: <ApprovalsPage /> },
+      { path: "settings/audit", element: <AuditPage /> },
       { path: "developer/nodes", element: <NodeCatalog /> },
       { path: "settings/organization", element: <OrganizationSettings /> },
       { path: "*", element: <NotFound /> },

@@ -23,6 +23,7 @@ from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from orbit.core.errors import ConflictError, NotFoundError, UnprocessableError
+from orbit.deployments import service as deployments
 from orbit.execution import graph
 from orbit.execution.graph import StepView
 from orbit.execution.models import Approval, ExecutionEvent, ExecutionStep, WorkflowExecution
@@ -95,12 +96,19 @@ async def trigger(
     idempotency_key: str | None,
     deadline_s: int,
     trigger_type: TriggerType = TriggerType.MANUAL,
+    environment: str | None = None,
 ) -> tuple[ExecutionDetail, bool]:
     """Start an execution. Returns (detail, created); replays return created=False."""
     if idempotency_key is not None:
         existing = await _find_by_key(session, org_id, idempotency_key)
         if existing is not None:
             return await get_execution(session, org_id, existing), False
+    variables: dict[str, Any] = {}
+    if environment is not None:
+        if version is not None:
+            raise UnprocessableError("version_and_environment", "Pass version or environment")
+        version = await deployments.deployed_version(session, org_id, workflow_id, environment)
+        variables = await deployments.run_variables(session, org_id, environment)
     published = await workflows.get_published_definition(session, org_id, workflow_id, version)
     execution_id, created = await _create_execution(
         session,
@@ -111,6 +119,8 @@ async def trigger(
         retry_of_id=None,
         deadline_s=deadline_s,
         trigger_type=trigger_type,
+        environment=environment,
+        variables=variables,
     )
     await session.commit()
     return await get_execution(session, org_id, execution_id), created
@@ -138,6 +148,12 @@ async def retry(
         retry_of_id=original.id,
         deadline_s=deadline_s,
         trigger_type=TriggerType(original.trigger_type),
+        environment=original.environment,
+        variables=(
+            await deployments.run_variables(session, org_id, original.environment)
+            if original.environment
+            else {}
+        ),
     )
     await session.commit()
     return await get_execution(session, org_id, new_id)
@@ -667,6 +683,8 @@ async def _create_execution(
     retry_of_id: uuid.UUID | None,
     deadline_s: int,
     trigger_type: TriggerType = TriggerType.MANUAL,
+    environment: str | None = None,
+    variables: dict[str, Any] | None = None,
 ) -> tuple[uuid.UUID, bool]:
     definition = published.definition
     blocked = [
@@ -709,6 +727,8 @@ async def _create_execution(
             idempotency_key=idempotency_key,
             retry_of_id=retry_of_id,
             input=input,
+            environment=environment,
+            variables=variables or {},
             deadline_at=func.now() + timedelta(seconds=deadline_s),
             started_at=func.now(),
         )
@@ -1032,6 +1052,7 @@ def _summary(e: WorkflowExecution, labels: dict[uuid.UUID, tuple[str, int]]) -> 
         workflow_version=number,
         status=e.status,
         trigger_type=e.trigger_type,
+        environment=e.environment,
         retry_of_id=e.retry_of_id,
         created_at=e.created_at,
         started_at=e.started_at,

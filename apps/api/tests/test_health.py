@@ -37,7 +37,7 @@ async def test_ready_returns_503_when_database_unreachable() -> None:
 
 def test_refuses_to_start_in_production_without_auth() -> None:
     settings = Settings(environment="production", database_url="postgresql+psycopg://x@h/db")
-    with pytest.raises(RuntimeError, match="Authentication is not implemented"):
+    with pytest.raises(RuntimeError, match="ORBIT_AUTH_REQUIRED"):
         create_app(settings)
 
 

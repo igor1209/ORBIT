@@ -6,6 +6,7 @@ import {
   Boxes,
   Database,
   LayoutDashboard,
+  ScrollText,
   Settings,
   Workflow,
   type LucideIcon,
@@ -24,22 +25,17 @@ export type NavGroup = { label: string | null; items: NavItem[] };
 export const NAV: NavGroup[] = [
   { label: null, items: [{ label: "Overview", to: "/", icon: LayoutDashboard, end: true }] },
   { label: "Build", items: [{ label: "Workflows", to: "/workflows", icon: Workflow }] },
+  { label: "Intelligence", items: [{ label: "Agents", to: "/ai/agents", icon: Bot }] },
   {
-    label: "Run",
+    label: "Monitor",
     items: [
       { label: "Executions", to: "/executions", icon: Activity },
+      { label: "Approvals", to: "/approvals", icon: CheckCircle2 },
       { label: "Data", to: "/data", icon: Database },
     ],
   },
   {
-    label: "AI",
-    items: [
-      { label: "Agents", to: "/ai/agents", icon: Bot },
-      { label: "Approvals", to: "/approvals", icon: CheckCircle2 },
-    ],
-  },
-  {
-    label: "Developer",
+    label: "Develop",
     items: [
       { label: "Node catalog", to: "/developer/nodes", icon: Boxes },
       { label: "API reference", to: "/docs", icon: BookOpen, external: true },
@@ -48,5 +44,6 @@ export const NAV: NavGroup[] = [
 ];
 
 export const FOOTER_NAV: NavItem[] = [
+  { label: "Audit log", to: "/settings/audit", icon: ScrollText },
   { label: "Organization", to: "/settings/organization", icon: Settings },
 ];

@@ -1,7 +1,7 @@
 import json
 import uuid
 from datetime import datetime
-from typing import Any
+from typing import Any, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
@@ -14,6 +14,8 @@ class ExecutionCreate(BaseModel):
     input: dict[str, Any] = Field(default_factory=dict)
     version: int | None = Field(default=None, ge=1)
     trigger_node_id: str | None = Field(default=None, max_length=64)
+    # Run what is deployed there, with its variables. Exclusive with `version`.
+    environment: Literal["development", "staging", "production"] | None = None
 
     @field_validator("input")
     @classmethod
@@ -30,6 +32,7 @@ class ExecutionSummary(BaseModel):
     workflow_version: int
     status: str
     trigger_type: str
+    environment: str | None
     retry_of_id: uuid.UUID | None
     created_at: datetime
     started_at: datetime | None

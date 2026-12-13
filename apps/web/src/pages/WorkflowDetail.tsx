@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button } from "../components/ui/Button";
 import { RunWorkflowDialog } from "../features/executions/RunWorkflowDialog";
+import { DeploymentsSection } from "../features/deployments/DeploymentsSection";
 import { WebhookSection } from "../features/webhooks/WebhookSection";
 import { ConfirmDialog } from "../components/ui/Dialog";
 import { ErrorNotice, errorMessage } from "../components/ui/ErrorNotice";
@@ -177,6 +178,7 @@ export function WorkflowDetail() {
               ))}
             </ol>
           </Section>
+          <DeploymentsSection orgId={orgId} workflow={w} />
           <WebhookSection orgId={orgId} workflow={w} />
         </div>
       </div>

@@ -52,6 +52,7 @@ async def trigger(
         input=body.input,
         version=body.version,
         trigger_node_id=body.trigger_node_id,
+        environment=body.environment,
         idempotency_key=idempotency_key,
         deadline_s=settings.execution_default_deadline_s,
     )

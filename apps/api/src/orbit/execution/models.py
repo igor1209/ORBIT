@@ -92,6 +92,7 @@ class WorkflowExecution(IdMixin, TimestampMixin, Base):
     trigger_node_id: Mapped[str | None] = mapped_column(String(64))
     idempotency_key: Mapped[str | None] = mapped_column(String(200))
     retry_of_id: Mapped[uuid.UUID | None] = mapped_column()
+    environment: Mapped[str | None] = mapped_column(String(16))
     input: Mapped[dict[str, Any]] = mapped_column(
         JSONB, nullable=False, server_default=text("'{}'::jsonb")
     )

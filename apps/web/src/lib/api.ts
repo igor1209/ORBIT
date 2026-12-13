@@ -77,10 +77,24 @@ export class ApiError extends Error {
   }
 }
 
+const API_KEY_STORAGE = "orbit.apiKey";
+
+/** Optional API key for this browser. Without one, a development API treats you as owner. */
+export const browserKey = {
+  get: () => localStorage.getItem(API_KEY_STORAGE),
+  set: (token: string | null) =>
+    token ? localStorage.setItem(API_KEY_STORAGE, token) : localStorage.removeItem(API_KEY_STORAGE),
+};
+
+function authHeader(): Record<string, string> {
+  const token = browserKey.get();
+  return token ? { Authorization: `Bearer ${token}` } : {};
+}
+
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, {
     ...init,
-    headers: { "Content-Type": "application/json", ...init?.headers },
+    headers: { "Content-Type": "application/json", ...authHeader(), ...init?.headers },
   });
   const body: unknown = await res.json().catch(() => null);
   if (!res.ok) throw toApiError(res.status, body);
@@ -165,6 +179,7 @@ export type ExecutionSummary = {
   retry_of_id: string | null;
   status: ExecutionStatus;
   trigger_type: "manual" | "webhook" | "schedule";
+  environment: Environment | null;
   created_at: string;
   started_at: string | null;
   finished_at: string | null;
@@ -336,4 +351,91 @@ export const ai = {
       method: "POST",
       ...json({ approve, comment }),
     }),
+};
+
+export type Environment = "development" | "staging" | "production";
+export type Role = "viewer" | "operator" | "developer" | "admin" | "owner";
+export const ROLES: Role[] = ["viewer", "operator", "developer", "admin", "owner"];
+export type Member = {
+  id: string;
+  email: string;
+  name: string;
+  role: Role;
+  status: "active" | "removed";
+  created_at: string;
+};
+export type ApiKey = {
+  id: string;
+  name: string;
+  prefix: string;
+  member_id: string;
+  role: Role;
+  expires_at: string | null;
+  last_used_at: string | null;
+  revoked_at: string | null;
+  created_at: string;
+};
+export type AuditEvent = {
+  id: string;
+  actor: string;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  data: Record<string, unknown>;
+  created_at: string;
+};
+export type Deployment = {
+  id: string;
+  workflow_id: string;
+  environment: Environment;
+  version: number;
+  previous_version: number | null;
+  note: string;
+  deployed_by: string;
+  created_at: string;
+};
+export type VariableScopes = Record<"global" | Environment, Record<string, unknown>>;
+
+export const access = {
+  members: (org: string) => request<Member[]>(`${orgPath(org)}/members`),
+  addMember: (org: string, body: { email: string; name: string; role: Role }) =>
+    request<Member>(`${orgPath(org)}/members`, { method: "POST", ...json(body) }),
+  updateMember: (org: string, id: string, body: { role: Role; status: Member["status"] }) =>
+    request<Member>(`${orgPath(org)}/members/${id}`, { method: "PUT", ...json(body) }),
+  keys: (org: string) => request<ApiKey[]>(`${orgPath(org)}/api-keys`),
+  createKey: (
+    org: string,
+    body: { name: string; member_id: string; role: Role; expires_in_days: number | null },
+  ) =>
+    request<ApiKey & { token: string }>(`${orgPath(org)}/api-keys`, {
+      method: "POST",
+      ...json(body),
+    }),
+  revokeKey: (org: string, id: string) =>
+    request<null>(`${orgPath(org)}/api-keys/${id}`, { method: "DELETE" }),
+  audit: (org: string, before?: string) =>
+    request<AuditEvent[]>(
+      `${orgPath(org)}/audit?limit=50${before ? `&before=${encodeURIComponent(before)}` : ""}`,
+    ),
+  variables: (org: string) => request<VariableScopes>(`${orgPath(org)}/environments/variables`),
+  putVariables: (org: string, scope: keyof VariableScopes, values: Record<string, unknown>) =>
+    request<null>(`${orgPath(org)}/environments/${scope}/variables`, {
+      method: "PUT",
+      ...json(values),
+    }),
+  deployments: (org: string, wf: string) =>
+    request<Deployment[]>(`${orgPath(org)}/workflows/${wf}/deployments`),
+  deploy: (
+    org: string,
+    wf: string,
+    body: { environment: Environment; version: number; note: string },
+  ) =>
+    request<Deployment>(`${orgPath(org)}/workflows/${wf}/deployments`, {
+      method: "POST",
+      ...json(body),
+    }),
+  compare: (org: string, wf: string, base: number, target: number) =>
+    request<Record<string, string[]>>(
+      `${orgPath(org)}/workflows/${wf}/compare?base=${base}&target=${target}`,
+    ),
 };

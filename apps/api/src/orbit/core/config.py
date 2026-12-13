@@ -36,6 +36,10 @@ class Settings(BaseSettings):
     # credentials vault and AI agents are unavailable.
     secret_key: SecretStr | None = None
 
+    # Every API request needs `Authorization: Bearer <API key>`. Off: development requests
+    # without a key act as an anonymous owner. Staging and production refuse to start off.
+    auth_required: bool = False
+
     # Lets the HTTP Request node reach private/loopback addresses. Tests and local demos only.
     http_allow_private: bool = False
 

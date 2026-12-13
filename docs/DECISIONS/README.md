@@ -8,5 +8,6 @@
 | [0004](0004-python-async-stack.md) | Stack Python assíncrona |
 | [0005](0005-postgres-claimed-work-queue.md) | Fila de trabalho reivindicada no PostgreSQL para o MVP (refina 0002) |
 | [0006](0006-agents-as-workflow-nodes.md) | Agentes, delegação e aprovação humana como nós do motor existente |
+| [0007](0007-access-environments-deployments.md) | API keys, papéis, ambientes, deploys e auditoria |
 
 Novo ADR: copie o formato, numere em sequência, nunca reescreva um ADR aceito — substitua-o por outro.
