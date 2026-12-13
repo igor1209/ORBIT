@@ -22,6 +22,7 @@ from sqlalchemy import ColumnElement, func, select, text, update
 from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from orbit.billing import plans
 from orbit.core.errors import ConflictError, NotFoundError, UnprocessableError
 from orbit.deployments import service as deployments
 from orbit.execution import graph
@@ -271,7 +272,7 @@ async def list_events(
 # ---- Engine: used by the worker inside its own transactions ------------------------------
 
 _CLAIM = text(
-    """
+    f"""
     UPDATE execution_steps
        SET status = 'RUNNING',
            claimed_by = :worker,
@@ -284,15 +285,16 @@ _CLAIM = text(
            SELECT s.id
              FROM execution_steps s
              JOIN workflow_executions e ON e.id = s.execution_id
+            JOIN organizations o ON o.id = s.organization_id
             WHERE s.status = 'QUEUED' AND s.available_at <= now() AND e.status = 'RUNNING'
               AND (SELECT count(*) FROM execution_steps r
                     WHERE r.organization_id = s.organization_id AND r.status = 'RUNNING')
-                  < :org_cap
+                  < least({plans.claim_cap_sql()}, :org_cap)
             ORDER BY s.available_at
             LIMIT :n
               FOR UPDATE OF s SKIP LOCKED)
     RETURNING id, organization_id, execution_id, node_id, node_type, attempt, max_attempts, input
-    """
+    """  # noqa: S608 - the CASE is built from the static PLANS table, not from input
 )
 
 
@@ -715,6 +717,7 @@ async def _create_execution(
             code, f"Add a {trigger_type.title()} Trigger to start this workflow that way"
         )
     chosen = trigger_node_id or candidates[0]
+    await plans.require(session, published.organization_id, "executions_per_month")
 
     execution_id = uuid.uuid7()
     org_id = published.organization_id

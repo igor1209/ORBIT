@@ -11,6 +11,7 @@ import { Skeleton } from "../components/ui/Skeleton";
 import { api } from "../lib/api";
 import { BrowserKeySection } from "../features/access/BrowserKeySection";
 import { TeamSection } from "../features/access/TeamSection";
+import { UsageSection } from "../features/billing/UsageSection";
 import { VariablesSection } from "../features/access/VariablesSection";
 import { CredentialsSection } from "../features/ai/CredentialsSection";
 import { forgetOrganization, useRequiredOrganization } from "../lib/organization";
@@ -40,6 +41,7 @@ export function OrganizationSettings() {
                 items={[
                   { label: "Name", value: org.data.name },
                   { label: "Slug", value: org.data.slug, mono: true },
+                  { label: "Plan", value: org.data.plan },
                   { label: "ID", value: org.data.id, mono: true, copy: org.data.id },
                   { label: "Created", value: <RelativeTime iso={org.data.created_at} /> },
                 ]}
@@ -47,6 +49,7 @@ export function OrganizationSettings() {
             )}
           </div>
         </Section>
+        <UsageSection orgId={orgId} />
         <TeamSection orgId={orgId} />
         <VariablesSection orgId={orgId} />
         <CredentialsSection orgId={orgId} />

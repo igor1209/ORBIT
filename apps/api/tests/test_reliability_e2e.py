@@ -104,6 +104,8 @@ async def test_retry_crash_recovery_cancel_metrics_and_isolation(
         failed = await detail(client, org, fourth["id"])
         assert failed["status"] == "FAILED", failed
         assert steps_by_node(failed)["call"]["attempt"] == 3
+        assert failed["diagnosis"]["cause"].startswith("The remote service answered")
+        assert (await detail(client, org, third["id"]))["diagnosis"] is None
 
     # 10-12: events above; metrics and the operations view reflect the real states.
     metrics = (await client.get("/metrics")).text

@@ -10,6 +10,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 
 from orbit.access.auth import Forbidden, audit, current, new_token, rank
 from orbit.access.models import ApiKey, AuditEvent, Member
+from orbit.billing import plans
 from orbit.core.db import get_session
 from orbit.core.errors import ConflictError, NotFoundError
 
@@ -101,6 +102,7 @@ async def add_member(
     org_id: uuid.UUID, body: MemberCreate, session: Session, request: Request
 ) -> Any:
     _grant_check(request, body.role)
+    await plans.require(session, org_id, "members")
     member = Member(
         organization_id=org_id, email=body.email.lower(), name=body.name, role=body.role
     )

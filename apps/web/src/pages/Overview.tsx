@@ -9,6 +9,7 @@ import { RelativeTime } from "../components/ui/RelativeTime";
 import { Section } from "../components/ui/Section";
 import { Skeleton } from "../components/ui/Skeleton";
 import { Badge, StatusDot, type Tone } from "../components/ui/StatusDot";
+import { ActivationChecklist } from "../features/billing/ActivationChecklist";
 import { api } from "../lib/api";
 import { useRequiredOrganization } from "../lib/organization";
 import { useTitle } from "../lib/useTitle";
@@ -31,6 +32,7 @@ export function Overview() {
       />
 
       <div className="grid gap-10">
+        <ActivationChecklist orgId={orgId} />
         <Section title="System">
           {health.isError ? (
             <ErrorNotice error={health.error} onRetry={() => void health.refetch()} />

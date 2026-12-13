@@ -166,3 +166,16 @@ Papéis padrão: GET exige viewer; escrita exige developer; executar, cancelar, 
 | GET | `/metrics` | — | Prometheus, apenas agregados sem organização; não passa pelo nginx |
 
 Todas as respostas trazem `X-Request-ID`: o valor recebido, ou um gerado na hora. Quando o limite é excedido, a resposta é `429 rate_limited` com `Retry-After`.
+
+## Planos, uso, templates e diagnóstico (Phase 6, ADR-0008)
+
+| Método | Caminho | Papel | Notas |
+|---|---|---|---|
+| GET | `/api/v1/plans` | viewer | limites provisórios de cada plano; sem preço (cobrança não conectada) |
+| GET | `/api/v1/organizations/{org}/usage` | viewer | plano, uso do mês por métrica (`used`, `limit`, `ratio`), `alerts` (≥ 80%), uso por workflow e por agente, `activation` (checklist lido do banco) |
+| GET | `/api/v1/templates` | viewer | templates iniciais, só com nós executáveis, e o que cada um precisa |
+| POST | `/api/v1/organizations/{org}/workflows/from-template/{id}` | developer | cria um rascunho independente (conta na quota de workflows) |
+
+Uma quota excedida responde `402 quota_exceeded` com `details: {metric, limit, used, plan}`. Métricas: `workflows`, `executions_per_month`, `members`, `agents` e `ai_tokens_per_month`. Um nó de IA acima da quota falha com `ai_quota_exceeded`.
+
+`GET …/executions/{id}` traz `diagnosis: {cause, action} | null`. O texto vem de uma tabela de regras por código de erro (`execution/diagnosis.py`): nenhum modelo é chamado e um código desconhecido não recebe diagnóstico.

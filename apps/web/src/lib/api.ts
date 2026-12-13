@@ -7,7 +7,13 @@ export type Health = {
   components: Record<string, ComponentStatus>;
 };
 
-export type Organization = { id: string; name: string; slug: string; created_at: string };
+export type Organization = {
+  id: string;
+  name: string;
+  slug: string;
+  plan: string;
+  created_at: string;
+};
 
 export type WorkflowNode = {
   id: string;
@@ -208,6 +214,7 @@ export type ExecutionDetail = ExecutionSummary & {
   output: unknown;
   variables: Record<string, unknown>;
   steps: ExecutionStep[];
+  diagnosis: { cause: string; action: string } | null;
 };
 
 export type Page<T> = { items: T[]; next_cursor: string | null };
@@ -494,4 +501,33 @@ export type OpsOverview = {
 export const ops = {
   overview: (org: string, hours: number) =>
     request<OpsOverview>(`${orgPath(org)}/operations?hours=${hours}`),
+};
+
+export type Metric =
+  "workflows" | "executions_per_month" | "members" | "agents" | "ai_tokens_per_month";
+
+export type Usage = {
+  plan: { id: string; label: string; history_days: number | null; running_steps: number | null };
+  period_start: string;
+  billing: { provider: string | null; status: string };
+  metrics: Record<Metric, { used: number; limit: number | null; ratio: number | null }>;
+  alerts: Metric[];
+  by_workflow: { id: string; name: string; executions: number; failed: number }[];
+  by_agent: { name: string | null; calls: number; input_tokens: number; output_tokens: number }[];
+  activation: Record<string, boolean>;
+};
+
+export type Template = {
+  id: string;
+  name: string;
+  category: string;
+  description: string;
+  requirements: string[];
+};
+
+export const billing = {
+  usage: (org: string) => request<Usage>(`${orgPath(org)}/usage`),
+  templates: () => request<Template[]>("/api/v1/templates"),
+  useTemplate: (org: string, id: string) =>
+    request<WorkflowDetail>(`${orgPath(org)}/workflows/from-template/${id}`, { method: "POST" }),
 };

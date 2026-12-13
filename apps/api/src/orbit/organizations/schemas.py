@@ -15,4 +15,5 @@ class OrganizationRead(BaseModel):
     id: uuid.UUID
     name: str
     slug: str
+    plan: str
     created_at: datetime

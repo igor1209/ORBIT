@@ -12,6 +12,7 @@ from orbit.access.auth import require_access
 from orbit.access.models import AuditEvent
 from orbit.access.router import router as access_router
 from orbit.ai.router import router as ai_router
+from orbit.billing.router import router as billing_router
 from orbit.core.config import Settings, get_settings
 from orbit.core.db import create_engine
 from orbit.core.errors import install_error_handlers
@@ -79,6 +80,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(access_router)
     app.include_router(deployments_router)
     app.include_router(ops_router)
+    app.include_router(billing_router)
     return app
 
 

@@ -19,6 +19,7 @@ PostgreSQL 18. Migrações em `apps/api/migrations/versions/` (Alembic). Toda mu
 | id | uuid PK | |
 | name | varchar(200) | |
 | slug | varchar(63) | `UNIQUE` |
+| plan | varchar(16) | `free` por padrão; CHECK `plan_valid` (free, starter, pro, business, enterprise). Muda só por `python -m orbit.billing.set_plan` (ADR-0008). Na migração 0007, organizações existentes foram para `pro`. |
 | created_at, updated_at | timestamptz | |
 
 ### `workflows`

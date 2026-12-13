@@ -102,6 +102,11 @@ export function ExecutionInspector() {
             {e.error.code}
             {e.error.node_id ? ` · node ${e.error.node_id}` : ""}
           </p>
+          {e.diagnosis && (
+            <p className="mt-3 text-sm text-fg-muted">
+              {e.diagnosis.cause} <span className="text-fg">{e.diagnosis.action}</span>
+            </p>
+          )}
         </div>
       )}
 

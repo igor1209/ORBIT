@@ -5,6 +5,7 @@ import { useNavigate } from "react-router";
 import { Button } from "../components/ui/Button";
 import { DataTable } from "../components/ui/DataTable";
 import { EmptyState } from "../components/ui/EmptyState";
+import { TemplateGallery } from "../features/billing/TemplateGallery";
 import { ErrorNotice, errorMessage } from "../components/ui/ErrorNotice";
 import { TextField } from "../components/ui/Field";
 import { PageHeader } from "../components/ui/PageHeader";
@@ -123,6 +124,7 @@ export function WorkflowLibrary() {
           )}
         </>
       )}
+      <TemplateGallery orgId={orgId} />
     </>
   );
 }

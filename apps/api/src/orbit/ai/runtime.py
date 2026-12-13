@@ -20,6 +20,7 @@ from orbit.ai import crypto
 from orbit.ai.models import Agent, AICall, Credential
 from orbit.ai.providers import PROVIDERS, Completion, ProviderError
 from orbit.ai.tools import DELEGATE_TOOL, MAX_RESULT_CHARS, TOOLS, ToolContext, ToolError
+from orbit.billing import plans
 from orbit.core.config import Settings
 from orbit.execution.executors.base import NodeError
 
@@ -145,6 +146,18 @@ async def _run_tool(
         return await tool.run(ctx.tool_ctx, args)
 
 
+async def _check_token_quota(ctx: RunContext) -> None:
+    """Plan limit on monthly AI tokens. Checked before each call, so one call may overshoot."""
+    org = ctx.tool_ctx.organization_id
+    async with ctx.tool_ctx.sessionmaker() as session:
+        limit = (await plans.plan_of(session, org)).ai_tokens_per_month
+        if limit is not None and await plans.used(session, org, "ai_tokens_per_month") >= limit:
+            raise NodeError(
+                "ai_quota_exceeded",
+                f"This organization used its {limit:,} AI tokens for the month",
+            )
+
+
 async def run_agent(ctx: RunContext, agent: Agent, task: str, depth: int = 0) -> str:
     """Run `agent` on `task` and return its final text answer."""
     provider = PROVIDERS.get(agent.provider)
@@ -157,6 +170,7 @@ async def run_agent(ctx: RunContext, agent: Agent, task: str, depth: int = 0) ->
     for _ in range(agent.max_iterations):
         if ctx.budget.model_calls <= 0:
             raise NodeError("ai_budget_exhausted", "The run used its model-call budget")
+        await _check_token_quota(ctx)
         ctx.budget.model_calls -= 1
         started = time.monotonic()
         try:

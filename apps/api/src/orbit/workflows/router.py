@@ -1,10 +1,12 @@
 import uuid
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from orbit.billing import plans
 from orbit.core.db import get_session
+from orbit.core.errors import NotFoundError
 from orbit.workflows import service
 from orbit.workflows.definition import NODE_TYPES, WorkflowDefinition, validate_definition
 from orbit.workflows.node_configs import EXECUTABLE_TYPES, NODE_CONFIGS
@@ -17,6 +19,7 @@ from orbit.workflows.schemas import (
     WorkflowDetail,
     WorkflowSummary,
 )
+from orbit.workflows.templates import BY_ID, TEMPLATES
 
 router = APIRouter(prefix="/api/v1", tags=["workflows"])
 Session = Annotated[AsyncSession, Depends(get_session)]
@@ -53,6 +56,7 @@ async def validate(definition: WorkflowDefinition) -> ValidationResult:
 
 @router.post(BASE, response_model=WorkflowDetail, status_code=status.HTTP_201_CREATED)
 async def create(org_id: uuid.UUID, body: WorkflowCreate, session: Session) -> WorkflowDetail:
+    await plans.require(session, org_id, "workflows")
     return await service.create_workflow(
         session, org_id, body.name, body.description, body.definition
     )
@@ -102,3 +106,30 @@ async def rotate_webhook(
 @router.delete(BASE + "/{workflow_id}/webhook", status_code=status.HTTP_204_NO_CONTENT)
 async def disable_webhook(org_id: uuid.UUID, workflow_id: uuid.UUID, session: Session) -> None:
     await service.disable_webhook(session, org_id, workflow_id)
+
+
+@router.get("/templates")
+async def list_templates() -> list[dict[str, Any]]:
+    """Starter templates; every one publishes as-is (its requirements say what it needs)."""
+    return TEMPLATES
+
+
+@router.post(
+    BASE + "/from-template/{template_id}",
+    response_model=WorkflowDetail,
+    status_code=status.HTTP_201_CREATED,
+)
+async def create_from_template(
+    org_id: uuid.UUID, template_id: str, session: Session
+) -> WorkflowDetail:
+    template = BY_ID.get(template_id)
+    if template is None:
+        raise NotFoundError("template_not_found", "Template not found")
+    await plans.require(session, org_id, "workflows")
+    return await service.create_workflow(
+        session,
+        org_id,
+        template["name"],
+        template["description"],
+        WorkflowDefinition.model_validate(template["definition"]),
+    )

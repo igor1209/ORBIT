@@ -3,8 +3,9 @@ import uuid
 from datetime import datetime
 from typing import Any, Literal
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, computed_field, field_validator
 
+from orbit.execution.diagnosis import diagnose
 from orbit.workflows.definition import Edge, Node
 
 MAX_INPUT_BYTES = 256 * 1024
@@ -66,6 +67,12 @@ class ExecutionDetail(ExecutionSummary):
     steps: list[StepRead]
     nodes: list[Node]
     edges: list[Edge]
+
+    @computed_field  # type: ignore[prop-decorator]
+    @property
+    def diagnosis(self) -> dict[str, str] | None:
+        failed = next((st.error for st in self.steps if st.status == "FAILED"), None)
+        return diagnose(self.error) or diagnose(failed)
 
 
 class ExecutionPage(BaseModel):

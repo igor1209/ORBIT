@@ -22,6 +22,7 @@ from orbit.ai.schemas import (
     UsageRow,
 )
 from orbit.ai.tools import DELEGATE_TOOL, TOOLS, ToolContext
+from orbit.billing import plans
 from orbit.core.config import Settings
 from orbit.core.db import get_session
 from orbit.core.errors import ConflictError, NotFoundError, UnprocessableError
@@ -179,6 +180,7 @@ async def _load(session: AsyncSession, org_id: uuid.UUID, agent_id: uuid.UUID) -
 async def create_agent(org_id: uuid.UUID, body: AgentCreate, session: Session) -> AgentRead:
     await get_organization(session, org_id)
     await _validate(session, org_id, body, body.name)
+    await plans.require(session, org_id, "agents")
     agent = Agent(organization_id=org_id, **body.model_dump())
     session.add(agent)
     try:
