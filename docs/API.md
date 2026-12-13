@@ -88,6 +88,24 @@ Prefixo: `/api/v1/organizations/{org_id}`
 - `ExecutionDetail`: + `trigger_node_id, input, variables, output, deadline_at, steps, nodes, edges`.
 - Step: `node_id, node_name, node_type, status, attempt, max_attempts, input, output, error, output_handle, started_at, finished_at, duration_ms`.
 
+## Webhooks
+
+| Método | Caminho | Notas |
+|---|---|---|
+| POST | `/api/v1/organizations/{org}/workflows/{id}/webhook` | emite (ou troca) o token: `201 {token, path}`. O token aparece só nesta resposta; o banco guarda o SHA-256 |
+| DELETE | `/api/v1/organizations/{org}/workflows/{id}/webhook` | desativa (`204`) |
+| POST | `/hooks/{token}` | público. Corpo: objeto JSON ≤ 256 KiB (vira `input`); `Idempotency-Key` opcional. Token desconhecido/trocado/workflow arquivado → `404` igual. Inicia o Webhook Trigger da última versão publicada |
+
+Resposta conforme `config.respond` do Webhook Trigger:
+- `immediately` (padrão): `202 {execution_id, status}`.
+- `when_finished`: espera até `timeout_s` (1–30, padrão 10). `COMPLETED` → `200` com o `output` da execução; falha/timeout/cancelamento → `500 {execution_id, status, error: {code, message}}` (sem `details`); ainda rodando → `202`.
+
+## Data Store
+
+- Nó `data.store`: `operation` `upsert` (padrão) ou `get`, `collection` (identificador), `key` (template, 1–500 chars), `data` (template; obrigatório no upsert, ≤ 64 KiB). Registro único por `(organização, collection, key)`; upsert é idempotente. `get` sem registro → erro `record_not_found` (roteável pela saída `error`).
+- `GET /api/v1/organizations/{org}/collections` → `[{name, records, updated_at}]`.
+- `GET /api/v1/organizations/{org}/collections/{collection}/records?limit=` (1–200, 50) → `[{key, data, created_at, updated_at}]`.
+
 ## Linguagem de expressões (sem `eval`)
 
 - Referência: `{"$ref": "nodes.fetch.output.body.items[0].id"}`. Raízes: `input`, `nodes`, `execution`, `vars`.
@@ -96,4 +114,4 @@ Prefixo: `/api/v1/organizations/{org_id}`
 
 ## Nós executáveis
 
-`trigger.manual`, `logic.condition`, `logic.delay`, `logic.merge`, `data.validate`, `data.set_variable`, `data.transform`, `data.http_request` (com `retry`, proteção SSRF, `Idempotency-Key` por tentativa em métodos ≠ GET). Ainda não executam: `trigger.webhook`, `trigger.schedule`, `data.database_query`.
+`trigger.manual`, `logic.condition`, `logic.delay`, `logic.merge`, `data.validate`, `data.set_variable`, `data.transform`, `data.http_request` (com `retry`, proteção SSRF, `Idempotency-Key` por tentativa em métodos ≠ GET), `trigger.webhook`, `data.store`. Ainda não executam: `trigger.schedule`, `data.database_query`.

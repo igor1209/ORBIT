@@ -2,6 +2,7 @@
 
 from orbit.execution.executors import builtin
 from orbit.execution.executors.base import Executor, NodeContext, NodeError, NodeResult
+from orbit.execution.executors.datastore import data_store
 from orbit.execution.executors.http import http_request
 
 EXECUTORS: dict[str, Executor] = {
@@ -12,6 +13,7 @@ EXECUTORS: dict[str, Executor] = {
     "data.set_variable": builtin.set_variable,
     "data.transform": builtin.transform,
     "data.http_request": http_request,
+    "data.store": data_store,
 }
 
 DEFAULT_TIMEOUT_S = 30.0

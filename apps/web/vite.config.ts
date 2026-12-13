@@ -13,6 +13,7 @@ export default defineConfig({
     proxy: {
       "/api": apiTarget,
       "/health": apiTarget,
+      "/hooks": apiTarget,
       "/docs": apiTarget,
       "/openapi.json": apiTarget,
     },

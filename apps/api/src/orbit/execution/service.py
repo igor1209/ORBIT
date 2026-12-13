@@ -94,8 +94,9 @@ async def trigger(
     trigger_node_id: str | None,
     idempotency_key: str | None,
     deadline_s: int,
+    trigger_type: TriggerType = TriggerType.MANUAL,
 ) -> tuple[ExecutionDetail, bool]:
-    """Start a manual execution. Returns (detail, created); replays return created=False."""
+    """Start an execution. Returns (detail, created); replays return created=False."""
     if idempotency_key is not None:
         existing = await _find_by_key(session, org_id, idempotency_key)
         if existing is not None:
@@ -109,6 +110,7 @@ async def trigger(
         idempotency_key=idempotency_key,
         retry_of_id=None,
         deadline_s=deadline_s,
+        trigger_type=trigger_type,
     )
     await session.commit()
     return await get_execution(session, org_id, execution_id), created
@@ -135,6 +137,7 @@ async def retry(
         idempotency_key=None,
         retry_of_id=original.id,
         deadline_s=deadline_s,
+        trigger_type=TriggerType(original.trigger_type),
     )
     await session.commit()
     return await get_execution(session, org_id, new_id)
@@ -559,6 +562,7 @@ async def _create_execution(
     idempotency_key: str | None,
     retry_of_id: uuid.UUID | None,
     deadline_s: int,
+    trigger_type: TriggerType = TriggerType.MANUAL,
 ) -> tuple[uuid.UUID, bool]:
     definition = published.definition
     blocked = [
@@ -573,16 +577,17 @@ async def _create_execution(
             "The workflow contains nodes that cannot run yet",
             {"node_ids": blocked},
         )
-    manual = [n.id for n in definition.nodes if n.type == "trigger.manual"]
-    if trigger_node_id is not None and trigger_node_id not in manual:
+    candidates = [n.id for n in definition.nodes if n.type == f"trigger.{trigger_type}"]
+    code = f"no_{trigger_type}_trigger"
+    if trigger_node_id is not None and trigger_node_id not in candidates:
         raise UnprocessableError(
-            "no_manual_trigger", f"'{trigger_node_id}' is not a Manual Trigger of this version"
+            code, f"'{trigger_node_id}' is not a {trigger_type} trigger of this version"
         )
-    if not manual:
+    if not candidates:
         raise UnprocessableError(
-            "no_manual_trigger", "Add a Manual Trigger to run this workflow by hand"
+            code, f"Add a {trigger_type.title()} Trigger to start this workflow that way"
         )
-    chosen = trigger_node_id or manual[0]
+    chosen = trigger_node_id or candidates[0]
 
     execution_id = uuid.uuid7()
     org_id = published.organization_id
@@ -595,7 +600,7 @@ async def _create_execution(
             workflow_version_id=published.version_id,
             # Triggers complete inline, so executions start RUNNING (CREATED/QUEUED reserved).
             status=ExecutionStatus.RUNNING,
-            trigger_type=TriggerType.MANUAL,
+            trigger_type=trigger_type,
             trigger_node_id=chosen,
             idempotency_key=idempotency_key,
             retry_of_id=retry_of_id,

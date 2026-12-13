@@ -11,7 +11,9 @@ from orbit.core.config import Settings, get_settings
 from orbit.core.db import create_engine
 from orbit.core.errors import install_error_handlers
 from orbit.core.logging import configure_logging
+from orbit.datastore.router import router as data_router
 from orbit.execution.router import router as executions_router
+from orbit.execution.webhooks import router as webhooks_router
 from orbit.health.router import router as health_router
 from orbit.organizations.router import router as organizations_router
 from orbit.workflows.router import router as workflows_router
@@ -51,4 +53,6 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(organizations_router)
     app.include_router(workflows_router)
     app.include_router(executions_router)
+    app.include_router(webhooks_router)
+    app.include_router(data_router)
     return app

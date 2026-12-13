@@ -10,6 +10,7 @@ from sqlalchemy import (
     ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     String,
     Text,
     UniqueConstraint,
@@ -40,6 +41,8 @@ class Workflow(IdMixin, TimestampMixin, Base):
     name: Mapped[str] = mapped_column(String(200), nullable=False)
     description: Mapped[str] = mapped_column(Text, nullable=False, server_default="")
     archived_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # SHA-256 of the public webhook token; the token itself is shown once and never stored.
+    webhook_token_hash: Mapped[bytes | None] = mapped_column(LargeBinary(32), unique=True)
 
     versions: Mapped[list[WorkflowVersion]] = relationship(
         back_populates="workflow", order_by="WorkflowVersion.version", lazy="raise"

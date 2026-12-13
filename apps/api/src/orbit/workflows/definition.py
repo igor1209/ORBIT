@@ -52,6 +52,7 @@ NODE_TYPES: dict[str, NodeType] = {
         NodeType("data.set_variable", NodeCategory.DATA, "Set Variable", ("out",)),
         NodeType("data.transform", NodeCategory.DATA, "Transform Data", ("out",)),
         NodeType("data.http_request", NodeCategory.DATA, "HTTP Request", ("out", "error")),
+        NodeType("data.store", NodeCategory.DATA, "Data Store", ("out", "error")),
         NodeType("data.database_query", NodeCategory.DATA, "Database Query", ("out", "error")),
     )
 }

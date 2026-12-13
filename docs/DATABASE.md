@@ -67,6 +67,11 @@ Uma linha por nó por execução, criadas no disparo. `status` (`PENDING|QUEUED|
 ### `execution_events`
 Append-only (sem `updated_at`): `type`, `node_id`, `attempt`, `data`. Índice `(execution_id, id)`. Histórico de tentativas vive aqui.
 
+## Implementado (migração `0003`)
+
+- `workflows.webhook_token_hash` (`bytea(32)`, único, nulo = webhook desligado): SHA-256 do token público.
+- `data_records`: `organization_id` (FK `RESTRICT`), `collection` (64), `key` (500), `data` jsonb. `UNIQUE (organization_id, collection, key)`; índice `(organization_id, collection, updated_at)`. Escrito pelo nó Data Store via upsert.
+
 ## Planejado
 
 | Entidade | Fase | Notas |

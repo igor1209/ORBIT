@@ -41,7 +41,7 @@ def _views(**states: StepStatus | tuple[StepStatus, str, Any]) -> dict[str, Step
 
 
 def test_registry_matches_executable_types() -> None:
-    assert set(EXECUTORS) | {"trigger.manual"} == EXECUTABLE_TYPES
+    assert set(EXECUTORS) | {"trigger.manual", "trigger.webhook"} == EXECUTABLE_TYPES
 
 
 def test_advance_linear() -> None:

@@ -245,10 +245,31 @@ class HttpRequestConfig(_Config):
         return value
 
 
+class WebhookTriggerConfig(_Config):
+    # immediately: 202 with the execution id. when_finished: wait for the run and answer
+    # with its output (202 if it outlasts timeout_s).
+    respond: Literal["immediately", "when_finished"] = "immediately"
+    timeout_s: int = Field(default=10, ge=1, le=30)
+
+
+class DataStoreConfig(_Config):
+    operation: Literal["upsert", "get"] = "upsert"
+    collection: str = Field(pattern=_IDENTIFIER)
+    key: TemplateStr = Field(min_length=1, max_length=500)
+    data: Template = None
+
+    @model_validator(mode="after")
+    def _data_for_upsert(self) -> DataStoreConfig:
+        if self.operation == "upsert" and self.data is None:
+            raise ValueError("'data' is required to upsert a record")
+        return self
+
+
 # Types with a schema have their config validated. Types without one accept any config
-# (webhook/schedule triggers and database queries are not executable yet).
+# (schedule triggers and database queries are not executable yet).
 NODE_CONFIGS: dict[str, type[BaseModel]] = {
     "trigger.manual": EmptyConfig,
+    "trigger.webhook": WebhookTriggerConfig,
     "logic.condition": ConditionConfig,
     "logic.delay": DelayConfig,
     "logic.merge": EmptyConfig,
@@ -256,6 +277,7 @@ NODE_CONFIGS: dict[str, type[BaseModel]] = {
     "data.set_variable": SetVariableConfig,
     "data.transform": TransformConfig,
     "data.http_request": HttpRequestConfig,
+    "data.store": DataStoreConfig,
 }
 
 # data.database_query is deliberately not executable: running SQL on behalf of a tenant needs

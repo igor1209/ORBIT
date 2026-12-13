@@ -12,6 +12,7 @@ from orbit.workflows.schemas import (
     NodeTypeRead,
     ValidationResult,
     VersionDetail,
+    WebhookSecret,
     WorkflowCreate,
     WorkflowDetail,
     WorkflowSummary,
@@ -84,3 +85,20 @@ async def read_version(
     org_id: uuid.UUID, workflow_id: uuid.UUID, version: int, session: Session
 ) -> VersionDetail:
     return await service.get_version(session, org_id, workflow_id, version)
+
+
+@router.post(
+    BASE + "/{workflow_id}/webhook",
+    response_model=WebhookSecret,
+    status_code=status.HTTP_201_CREATED,
+)
+async def rotate_webhook(
+    org_id: uuid.UUID, workflow_id: uuid.UUID, session: Session
+) -> WebhookSecret:
+    token = await service.rotate_webhook(session, org_id, workflow_id)
+    return WebhookSecret(token=token, path=f"/hooks/{token}")
+
+
+@router.delete(BASE + "/{workflow_id}/webhook", status_code=status.HTTP_204_NO_CONTENT)
+async def disable_webhook(org_id: uuid.UUID, workflow_id: uuid.UUID, session: Session) -> None:
+    await service.disable_webhook(session, org_id, workflow_id)

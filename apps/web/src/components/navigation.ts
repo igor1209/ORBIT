@@ -2,6 +2,7 @@ import {
   Activity,
   BookOpen,
   Boxes,
+  Database,
   LayoutDashboard,
   Settings,
   Workflow,
@@ -21,7 +22,13 @@ export type NavGroup = { label: string | null; items: NavItem[] };
 export const NAV: NavGroup[] = [
   { label: null, items: [{ label: "Overview", to: "/", icon: LayoutDashboard, end: true }] },
   { label: "Build", items: [{ label: "Workflows", to: "/workflows", icon: Workflow }] },
-  { label: "Run", items: [{ label: "Executions", to: "/executions", icon: Activity }] },
+  {
+    label: "Run",
+    items: [
+      { label: "Executions", to: "/executions", icon: Activity },
+      { label: "Data", to: "/data", icon: Database },
+    ],
+  },
   {
     label: "Developer",
     items: [

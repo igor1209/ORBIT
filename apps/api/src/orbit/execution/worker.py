@@ -235,6 +235,8 @@ class Worker:
             scope=_scope(step, ctx),
             allow_private_http=self.settings.http_allow_private,
             resolver=self.resolver,
+            organization_id=step.organization_id,
+            sessionmaker=self.sessionmaker,
         )
         timeout = (
             config.timeout_s + HTTP_TIMEOUT_MARGIN_S

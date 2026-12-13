@@ -28,6 +28,7 @@ class WorkflowSummary(BaseModel):
     updated_at: datetime
     latest_published_version: int | None
     has_draft: bool
+    webhook_enabled: bool
 
 
 class WorkflowDetail(WorkflowSummary):
@@ -54,3 +55,10 @@ class NodeTypeRead(BaseModel):
     multi_input: bool
     executable: bool
     config_schema: dict[str, Any] | None
+
+
+class WebhookSecret(BaseModel):
+    """Returned once, on creation or rotation. Only its hash is stored."""
+
+    token: str
+    path: str

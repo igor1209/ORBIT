@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { Button } from "../components/ui/Button";
 import { RunWorkflowDialog } from "../features/executions/RunWorkflowDialog";
+import { WebhookSection } from "../features/webhooks/WebhookSection";
 import { ConfirmDialog } from "../components/ui/Dialog";
 import { ErrorNotice, errorMessage } from "../components/ui/ErrorNotice";
 import { TextArea } from "../components/ui/Field";
@@ -149,32 +150,35 @@ export function WorkflowDetail() {
           <ImportDefinition orgId={orgId} workflow={w} />
         </div>
 
-        <Section title="Versions">
-          <ol className="divide-y divide-line overflow-hidden rounded-lg border border-line">
-            {[...w.versions].reverse().map((v) => (
-              <li key={v.version}>
-                <button
-                  onClick={() => setViewing(viewing === v.version ? null : v.version)}
-                  aria-expanded={viewing === v.version}
-                  disabled={v.state === "draft"}
-                  className="flex w-full items-center justify-between gap-3 bg-ink-900 px-4 py-3 text-left outline-offset-[-2px] enabled:hover:bg-ink-850"
-                >
-                  <span className="font-mono text-base">v{v.version}</span>
-                  <span className="flex items-center gap-2">
-                    <RelativeTime
-                      iso={v.published_at ?? v.created_at}
-                      className="text-xs text-fg-subtle"
-                    />
-                    <Badge tone={v.state === "published" ? "ok" : "warn"}>{v.state}</Badge>
-                  </span>
-                </button>
-                {viewing === v.version && (
-                  <PublishedVersion orgId={orgId} workflow={w} version={v.version} />
-                )}
-              </li>
-            ))}
-          </ol>
-        </Section>
+        <div className="grid content-start gap-10">
+          <Section title="Versions">
+            <ol className="divide-y divide-line overflow-hidden rounded-lg border border-line">
+              {[...w.versions].reverse().map((v) => (
+                <li key={v.version}>
+                  <button
+                    onClick={() => setViewing(viewing === v.version ? null : v.version)}
+                    aria-expanded={viewing === v.version}
+                    disabled={v.state === "draft"}
+                    className="flex w-full items-center justify-between gap-3 bg-ink-900 px-4 py-3 text-left outline-offset-[-2px] enabled:hover:bg-ink-850"
+                  >
+                    <span className="font-mono text-base">v{v.version}</span>
+                    <span className="flex items-center gap-2">
+                      <RelativeTime
+                        iso={v.published_at ?? v.created_at}
+                        className="text-xs text-fg-subtle"
+                      />
+                      <Badge tone={v.state === "published" ? "ok" : "warn"}>{v.state}</Badge>
+                    </span>
+                  </button>
+                  {viewing === v.version && (
+                    <PublishedVersion orgId={orgId} workflow={w} version={v.version} />
+                  )}
+                </li>
+              ))}
+            </ol>
+          </Section>
+          <WebhookSection orgId={orgId} workflow={w} />
+        </div>
       </div>
 
       {w.latest_published_version !== null && (

@@ -12,6 +12,7 @@
 | Contêineres | API roda como usuário não-root; Nginx com headers `nosniff`, `DENY`, sem `server_tokens` |
 | CI | `permissions: contents: read` |
 | SSRF | Implementado em `orbit/core/http.py`: resolve DNS e bloqueia qualquer IP não global (privado, loopback, link-local, metadata, ranges IPv6 de transição), conecta no IP resolvido (anti DNS rebinding) mantendo SNI/TLS, revalida cada redirect, limita request a 256 KiB e resposta a 1 MiB. `ORBIT_HTTP_ALLOW_PRIVATE` só para testes; recusado em staging/production |
+| Webhooks | Token de 256 bits (`secrets.token_urlsafe(32)`), guardado só como SHA-256, exibido uma vez; troca invalida o anterior; 404 uniforme; corpo ≤ 256 KiB lido em stream; resposta síncrona expõe só `code`/`message` do erro. **Falta rate limit** (Redis) e assinatura HMAC |
 | Expressões | Linguagem própria sem `eval`: referências percorrem apenas dict/list, sem acesso a atributos Python; sem regex |
 | Segredos em workflows | **Ainda em texto puro** dentro da definição (ex.: header `Authorization` no nó HTTP) até o cofre de credenciais (Fase 5). Headers sensíveis são redigidos nos eventos e erros persistidos |
 
@@ -27,7 +28,7 @@ Credenciais de integrações, dados trafegando em execuções, definições de w
 | Credenciais expostas | Envelope encryption (DEK por credencial, KEK fora do banco — KMS ou chave de ambiente), nunca retornadas pela API, mascaradas em logs, decifradas só no worker que as usa | 5 |
 | SSRF (HTTP Request, webhooks de saída) ✅ | Resolver DNS antes de conectar e bloquear faixas privadas/link-local/metadata (`169.254.169.254`), revalidar a cada redirect, allowlist opcional por organização, timeouts e limite de tamanho de resposta | 5 |
 | Injeção de comandos / código arbitrário | Nenhum `eval`/shell em executores; expressões com linguagem própria restrita (sem acesso a builtins); nó Code só em sandbox isolado | 3 / futuro |
-| Abuso de webhooks | URL com token aleatório, assinatura HMAC opcional, rate limit por webhook (Redis), limite de payload, respostas uniformes | 5 |
+| Abuso de webhooks | URL com token aleatório ✅, assinatura HMAC opcional, rate limit por webhook (Redis), limite de payload, respostas uniformes | 5 |
 | Replay / duplicidade | `idempotency_key` única por execução; janela de timestamp em webhooks assinados | 4 / 5 |
 | Prompt injection | Saída de LLM tratada como dado não confiável; ferramentas disponíveis a agentes são declaradas no workflow; ações externas sensíveis exigem aprovação humana; IA nunca publica workflow sem confirmação | 6 |
 | Escalada de privilégio | RBAC por recurso, negação por padrão, verificação no serviço (não só na rota) | 2 |

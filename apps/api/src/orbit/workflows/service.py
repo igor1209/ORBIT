@@ -1,3 +1,5 @@
+import hashlib
+import secrets
 import uuid
 from collections.abc import Iterable
 from dataclasses import dataclass
@@ -289,6 +291,7 @@ def _summary(workflow: Workflow, published: int | None, has_draft: bool) -> Work
         updated_at=workflow.updated_at,
         latest_published_version=published,
         has_draft=has_draft,
+        webhook_enabled=workflow.webhook_token_hash is not None,
     )
 
 
@@ -305,4 +308,31 @@ def _version_detail(v: WorkflowVersion) -> VersionDetail:
     return VersionDetail(
         **_version_summary(v).model_dump(),
         definition=WorkflowDefinition.model_validate(v.definition),
+    )
+
+
+def _token_hash(token: str) -> bytes:
+    return hashlib.sha256(token.encode()).digest()
+
+
+async def rotate_webhook(session: AsyncSession, org_id: uuid.UUID, workflow_id: uuid.UUID) -> str:
+    """Issue a new webhook token (invalidating the previous one) and return it once."""
+    workflow = await _load_workflow(session, org_id, workflow_id)
+    token = secrets.token_urlsafe(32)
+    workflow.webhook_token_hash = _token_hash(token)
+    await session.commit()
+    return token
+
+
+async def disable_webhook(session: AsyncSession, org_id: uuid.UUID, workflow_id: uuid.UUID) -> None:
+    workflow = await _load_workflow(session, org_id, workflow_id)
+    workflow.webhook_token_hash = None
+    await session.commit()
+
+
+async def find_by_webhook_token(session: AsyncSession, token: str) -> Workflow | None:
+    return await session.scalar(
+        select(Workflow).where(
+            Workflow.webhook_token_hash == _token_hash(token), Workflow.archived_at.is_(None)
+        )
     )

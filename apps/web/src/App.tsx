@@ -4,6 +4,7 @@ import { WorkflowBuilderPage } from "./features/builder/WorkflowBuilderPage";
 import { ExecutionInspector } from "./features/executions/ExecutionInspector";
 import { ExecutionList } from "./features/executions/ExecutionList";
 import { useActiveOrganization } from "./lib/organization";
+import { DataCollections } from "./pages/DataCollections";
 import { NodeCatalog } from "./pages/NodeCatalog";
 import { NotFound, RouteError } from "./pages/NotFound";
 import { Onboarding } from "./pages/Onboarding";
@@ -28,6 +29,7 @@ const router = createBrowserRouter([
       { path: "workflows/:workflowId", element: <WorkflowDetail /> },
       { path: "executions", element: <ExecutionList /> },
       { path: "executions/:executionId", element: <ExecutionInspector /> },
+      { path: "data", element: <DataCollections /> },
       { path: "developer/nodes", element: <NodeCatalog /> },
       { path: "settings/organization", element: <OrganizationSettings /> },
       { path: "*", element: <NotFound /> },

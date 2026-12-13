@@ -49,6 +49,7 @@ export type WorkflowSummary = {
   updated_at: string;
   latest_published_version: number | null;
   has_draft: boolean;
+  webhook_enabled: boolean;
 };
 export type VersionSummary = {
   version: number;
@@ -223,4 +224,29 @@ export const executions = {
     request<ExecutionDetail>(`/api/v1/organizations/${org}/executions/${id}/retry`, {
       method: "POST",
     }),
+};
+
+// ---- Webhooks & data store ----
+
+export type WebhookSecret = { token: string; path: string };
+export type Collection = { name: string; records: number; updated_at: string };
+export type DataRecord = { key: string; data: unknown; created_at: string; updated_at: string };
+
+export const hooks = {
+  rotate: (org: string, workflowId: string) =>
+    request<WebhookSecret>(`/api/v1/organizations/${org}/workflows/${workflowId}/webhook`, {
+      method: "POST",
+    }),
+  disable: (org: string, workflowId: string) =>
+    request<null>(`/api/v1/organizations/${org}/workflows/${workflowId}/webhook`, {
+      method: "DELETE",
+    }),
+};
+
+export const data = {
+  collections: (org: string) => request<Collection[]>(`/api/v1/organizations/${org}/collections`),
+  records: (org: string, collection: string) =>
+    request<DataRecord[]>(
+      `/api/v1/organizations/${org}/collections/${encodeURIComponent(collection)}/records`,
+    ),
 };

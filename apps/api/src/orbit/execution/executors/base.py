@@ -4,6 +4,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from pydantic import BaseModel
+from sqlalchemy.ext.asyncio import AsyncSession, async_sessionmaker
 
 from orbit.core.http import Resolver, system_resolver
 from orbit.execution.expressions import Scope
@@ -18,6 +19,8 @@ class NodeContext:
     scope: Scope
     allow_private_http: bool = False
     resolver: Resolver = system_resolver
+    organization_id: uuid.UUID | None = None
+    sessionmaker: async_sessionmaker[AsyncSession] | None = None
 
     @property
     def idempotency_key(self) -> str:
