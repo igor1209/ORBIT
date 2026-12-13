@@ -1,15 +1,14 @@
+import { useQuery } from "@tanstack/react-query";
 import { Check, ChevronsUpDown, Plus } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import {
-  setActiveOrganization,
-  useKnownOrganizations,
-  useRequiredOrganization,
-} from "../lib/organization";
+import { api } from "../lib/api";
+import { setActiveOrganization, useRequiredOrganization } from "../lib/organization";
 
 /** Menu-button pattern: arrow keys move, Esc closes and returns focus. */
 export function OrganizationSwitcher() {
   const activeId = useRequiredOrganization();
-  const known = useKnownOrganizations();
+  const known =
+    useQuery({ queryKey: ["organizations"], queryFn: api.listOrganizations }).data ?? [];
   const active = known.find((o) => o.id === activeId);
   const [open, setOpen] = useState(false);
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -95,7 +94,7 @@ export function OrganizationSwitcher() {
             className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-base text-fg-muted hover:bg-ink-850 hover:text-fg focus:bg-ink-850"
           >
             <Plus aria-hidden className="size-3.5" />
-            Create or open organization
+            All organizations
           </button>
         </div>
       )}

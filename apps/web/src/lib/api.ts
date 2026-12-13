@@ -132,6 +132,8 @@ export const api = {
   },
   createOrganization: (name: string, slug: string) =>
     request<Organization>("/api/v1/organizations", { method: "POST", ...json({ name, slug }) }),
+  /** Organizations this browser's API key can open (all of them for the dev owner). */
+  listOrganizations: () => request<Organization[]>("/api/v1/organizations"),
   getOrganization: (id: string) => request<Organization>(`/api/v1/organizations/${id}`),
   listWorkflows: (org: string) =>
     request<WorkflowSummary[]>(`/api/v1/organizations/${org}/workflows`),

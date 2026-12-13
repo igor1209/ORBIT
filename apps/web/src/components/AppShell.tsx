@@ -3,7 +3,7 @@ import { ExternalLink, Menu, X } from "lucide-react";
 import { useEffect, useRef } from "react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../lib/api";
-import { rememberOrganization, useRequiredOrganization } from "../lib/organization";
+import { useRequiredOrganization } from "../lib/organization";
 import { FOOTER_NAV, NAV, type NavItem } from "./navigation";
 import { OrbitMark, OrbitWordmark } from "./OrbitMark";
 import { OrganizationSwitcher } from "./OrganizationSwitcher";
@@ -13,14 +13,11 @@ import { Toaster } from "./ui/Toast";
 /** Full-bleed routes (builder, inspector) manage their own width and padding. */
 export function AppShell({ fullBleed = false }: { fullBleed?: boolean }) {
   const orgId = useRequiredOrganization();
-  // Refresh the remembered name/slug, and recover from a stale stored id.
+  // A stale stored id (removed org, revoked key) shows StaleOrganization below.
   const org = useQuery({
     queryKey: ["organization", orgId],
     queryFn: () => api.getOrganization(orgId),
   });
-  useEffect(() => {
-    if (org.data) rememberOrganization(org.data);
-  }, [org.data]);
 
   const drawer = useRef<HTMLDialogElement>(null);
   const location = useLocation();
