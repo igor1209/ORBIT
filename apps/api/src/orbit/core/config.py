@@ -30,6 +30,8 @@ class Settings(BaseSettings):
     worker_poll_max_s: float = Field(default=2.0, gt=0)
     worker_sweep_interval_s: float = Field(default=5.0, gt=0)
     worker_shutdown_grace_s: float = Field(default=25.0, ge=0)
+    # Fairness: one organization never holds more than this many running steps platform-wide.
+    worker_org_max_running: int = Field(default=50, ge=1, le=10_000)
     execution_default_deadline_s: int = Field(default=3600, ge=1, le=7 * 24 * 3600)
 
     # Base64 of 32 random bytes; encrypts stored credentials (AES-256-GCM). Unset: the
@@ -39,6 +41,11 @@ class Settings(BaseSettings):
     # Every API request needs `Authorization: Bearer <API key>`. Off: development requests
     # without a key act as an anonymous owner. Staging and production refuse to start off.
     auth_required: bool = False
+
+    # Requests per minute per API key (or client IP without one) and per webhook token, per
+    # API process. 0 disables.
+    rate_limit_per_minute: int = Field(default=600, ge=0)
+    webhook_rate_limit_per_minute: int = Field(default=120, ge=0)
 
     # Lets the HTTP Request node reach private/loopback addresses. Tests and local demos only.
     http_allow_private: bool = False

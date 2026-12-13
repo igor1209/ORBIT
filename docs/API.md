@@ -157,3 +157,12 @@ Prefixo `/api/v1/organizations/{org}` salvo indicação.
 | POST | `/workflows/{id}/executions` | operator | novo campo `environment`: roda a versão implantada (`422 not_deployed`) com `vars` = global + ambiente |
 
 Papéis padrão: GET exige viewer; escrita exige developer; executar, cancelar, reexecutar e decidir aprovação exigem operator; credenciais, membros, chaves, variáveis, auditoria e deploy em produção exigem admin.
+
+## Operações (Phase 5)
+
+| Método | Caminho | Papel | Notas |
+|---|---|---|---|
+| GET | `/api/v1/organizations/{org}/operations?hours=24` | admin | execuções por status (média e p95), fila da organização, latência e retries por tipo de nó, erros, falhas recentes, IA, aprovações pendentes e mudanças de acesso; mais o estado da plataforma (workers, fila global, conexões do banco) |
+| GET | `/metrics` | — | Prometheus, apenas agregados sem organização; não passa pelo nginx |
+
+Todas as respostas trazem `X-Request-ID`: o valor recebido, ou um gerado na hora. Quando o limite é excedido, a resposta é `429 rate_limited` com `Retry-After`.

@@ -21,6 +21,8 @@ from orbit.deployments.router import router as deployments_router
 from orbit.execution.router import router as executions_router
 from orbit.execution.webhooks import router as webhooks_router
 from orbit.health.router import router as health_router
+from orbit.ops.http import edge
+from orbit.ops.router import router as ops_router
 from orbit.organizations.router import router as organizations_router
 from orbit.workflows.router import router as workflows_router
 
@@ -51,6 +53,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         dependencies=[Depends(require_access)],
     )
 
+    app.middleware("http")(edge)  # request id, rate limit, HTTP metrics
+
     @app.middleware("http")
     async def audit_mutations(request: Request, call_next: Any) -> Response:
         response: Response = await call_next(request)
@@ -62,7 +66,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             CORSMiddleware,
             allow_origins=settings.cors_origins,
             allow_methods=["GET", "POST", "PUT", "DELETE"],
-            allow_headers=["Authorization", "Content-Type", "Idempotency-Key"],
+            allow_headers=["Authorization", "Content-Type", "Idempotency-Key", "X-Request-ID"],
         )
     install_error_handlers(app)
     app.include_router(health_router)
@@ -74,6 +78,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(ai_router)
     app.include_router(access_router)
     app.include_router(deployments_router)
+    app.include_router(ops_router)
     return app
 
 

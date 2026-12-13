@@ -42,8 +42,9 @@ PERMISSIONS: dict[tuple[str, str], str] = {
     ("DELETE", ORG + "/api-keys/{key_id}"): "admin",
     ("PUT", ORG + "/environments/{environment}/variables"): "admin",
     ("GET", ORG + "/audit"): "admin",
+    ("GET", ORG + "/operations"): "admin",
 }
-PUBLIC_PREFIXES = ("/health", "/hooks/", "/docs", "/openapi.json", "/redoc")
+PUBLIC_PREFIXES = ("/health", "/hooks/", "/docs", "/openapi.json", "/redoc", "/metrics")
 
 
 class Unauthenticated(DomainError):

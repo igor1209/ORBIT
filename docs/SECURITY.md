@@ -15,6 +15,7 @@
 | Webhooks | Token de 256 bits (`secrets.token_urlsafe(32)`), guardado só como SHA-256, exibido uma vez; troca invalida o anterior; 404 uniforme; corpo ≤ 256 KiB lido em stream; resposta síncrona expõe só `code`/`message` do erro. **Falta rate limit** (Redis) e assinatura HMAC |
 | Expressões | Linguagem própria sem `eval`: referências percorrem apenas dict/list, sem acesso a atributos Python; sem regex |
 | Autenticação e autorização | API keys com hash SHA-256, expiração e revogação; papel efetivo = menor entre o da chave e o do membro; checagem central no backend para toda rota; isolamento de tenant com 404; staging e production não sobem sem `ORBIT_AUTH_REQUIRED` |
+| Rate limit | Janela de 1 min por chave ou IP e por token de webhook, com `429` e `Retry-After`. Contadores por processo (ver PRODUCTION_READINESS #5) |
 | Auditoria | `audit_events` append-only para toda escrita; acessos e deploys gravam na mesma transação |
 | Credenciais | Cofre AES-256-GCM com chave `ORBIT_SECRET_KEY` fora do banco; AAD amarra a cifra à organização e à credencial; segredo só sai decifrado no worker, na chamada ao provedor; API devolve só metadados |
 | Agentes | Ferramentas só se listadas no agente (checado no código, não no prompt); delegação só para agentes listados, mesma organização, profundidade ≤ 2; orçamento de chamadas de modelo e ferramenta por nó; limite de iterações; resultados de ferramentas entram como dados, com instrução de sistema para não segui-los |

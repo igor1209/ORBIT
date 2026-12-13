@@ -166,9 +166,7 @@ async def test_team_environments_deploy_audit_and_revocation(  # noqa: PLR0915 -
     r = await client.put(f"{base}/workflows/{wf}/draft", json=_definition("v2"), headers=dev)
     assert r.status_code == 200, r.text
     assert (await client.post(f"{base}/workflows/{wf}/publish", headers=dev)).status_code == 200
-    diff = (
-        await client.get(f"{base}/workflows/{wf}/compare?base=1&target=2", headers=dev)
-    ).json()
+    diff = (await client.get(f"{base}/workflows/{wf}/compare?base=1&target=2", headers=dev)).json()
     assert diff["nodes_changed"] == ["save"] and diff["nodes_added"] == []
     await client.post(deployments, json={"environment": "staging", "version": 2}, headers=dev)
     r = await client.post(

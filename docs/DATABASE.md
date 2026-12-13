@@ -89,6 +89,12 @@ Append-only (sem `updated_at`): `type`, `node_id`, `attempt`, `data`. Índice `(
 - `deployments`: append-only; FK composta `(workflow_version_id, workflow_id, organization_id)`; índice `(workflow_id, environment, created_at)`.
 - `workflow_executions.environment` (nulo = execução sem ambiente).
 
+## Implementado (migração `0006`, Phase 5)
+
+- `workers`: heartbeat por processo (`last_seen_at`, `active_steps`, `rss_bytes`, `cpu_seconds`, `stopped_at`).
+- `ix_execution_steps_running_org`: índice parcial `(organization_id) WHERE status = 'RUNNING'`, usado pelo limite por organização no claim.
+- Retenção: `python -m orbit.execution.retention` (ver OPERATIONS.md).
+
 ## Planejado
 
 | Entidade | Fase | Notas |

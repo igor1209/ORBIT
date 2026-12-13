@@ -14,6 +14,7 @@ import orbit.ai.models
 import orbit.datastore.models
 import orbit.deployments.models
 import orbit.execution.models
+import orbit.ops.models
 import orbit.organizations.models
 import orbit.workflows.models  # noqa: F401  (register every table in Base.metadata)
 from orbit.core.config import Settings, get_settings

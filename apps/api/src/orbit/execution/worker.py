@@ -19,9 +19,12 @@ import uuid
 from typing import Any
 
 from pydantic import ValidationError
+from sqlalchemy import func
+from sqlalchemy.dialects.postgresql import insert as pg_insert
 from sqlalchemy.ext.asyncio import AsyncEngine, AsyncSession, async_sessionmaker
 
 from orbit.core.config import Settings, get_settings
+from orbit.core.context import bind, process_usage
 from orbit.core.db import create_engine
 from orbit.core.http import Resolver, system_resolver
 from orbit.core.logging import configure_logging
@@ -36,6 +39,7 @@ from orbit.execution.executors import (
 )
 from orbit.execution.expressions import ExpressionError
 from orbit.execution.service import ClaimedStep, StepContext
+from orbit.ops.models import WorkerHeartbeat
 from orbit.workflows.node_configs import (
     AgentNodeConfig,
     HttpRequestConfig,
@@ -74,6 +78,9 @@ class Worker:
         self.resolver = resolver or system_resolver
         self._stopping = asyncio.Event()
         self._tasks: set[asyncio.Task[None]] = set()
+        # Set when a step finishes: its successors are usually claimable right away, so the
+        # loop claims again instead of sleeping out the poll delay.
+        self._wake = asyncio.Event()
 
     # ---- lifecycle -------------------------------------------------------------------
 
@@ -96,15 +103,19 @@ class Worker:
                 for step in claimed:
                     task = asyncio.create_task(self.process(step))
                     self._tasks.add(task)
-                    task.add_done_callback(self._tasks.discard)
+                    task.add_done_callback(self._step_done)
                 if claimed and len(claimed) == free:
                     delay = self.settings.worker_poll_min_s
                     await asyncio.sleep(0)
                     continue
                 if claimed:
                     delay = self.settings.worker_poll_min_s
+                if self._wake.is_set():
+                    self._wake.clear()
+                    delay = self.settings.worker_poll_min_s
+                    continue
                 with contextlib.suppress(TimeoutError):
-                    await asyncio.wait_for(self._stopping.wait(), timeout=delay)
+                    await asyncio.wait_for(self._woken(), timeout=delay)
                 delay = min(delay * 2, self.settings.worker_poll_max_s)
         finally:
             sweeper.cancel()
@@ -116,6 +127,8 @@ class Worker:
                     task.cancel()  # their leases expire and the sweeper re-queues them
                 if pending:
                     await asyncio.wait(pending)
+            with contextlib.suppress(Exception):
+                await self.report(stopped=True)
             logger.info("worker stopped", extra={"worker_id": self.id})
 
     async def run_until_idle(self, timeout_s: float = 30.0) -> None:
@@ -136,7 +149,27 @@ class Worker:
 
     async def claim(self, limit: int) -> list[ClaimedStep]:
         async with self.sessionmaker.begin() as session:
-            return await service.claim(session, self.id, limit, self.settings.worker_lease_s)
+            return await service.claim(
+                session,
+                self.id,
+                limit,
+                self.settings.worker_lease_s,
+                self.settings.worker_org_max_running,
+            )
+
+    def _step_done(self, task: asyncio.Task[None]) -> None:
+        self._tasks.discard(task)
+        self._wake.set()
+
+    async def _woken(self) -> None:
+        """Return on stop or when a local step finished (others' work arrives by polling)."""
+        stop = asyncio.ensure_future(self._stopping.wait())
+        wake = asyncio.ensure_future(self._wake.wait())
+        try:
+            await asyncio.wait({stop, wake}, return_when=asyncio.FIRST_COMPLETED)
+        finally:
+            stop.cancel()
+            wake.cancel()
 
     async def _safe_claim(self, limit: int) -> list[ClaimedStep]:
         try:
@@ -147,6 +180,13 @@ class Worker:
 
     async def process(self, step: ClaimedStep) -> None:
         log = {"execution_id": str(step.execution_id), "node_id": step.node_id}
+        bind(
+            organization_id=str(step.organization_id),
+            execution_id=str(step.execution_id),
+            node_id=step.node_id,
+            node_type=step.node_type,
+            attempt=step.attempt,
+        )  # this task's own context: every log line of the step carries the ids
         try:
             async with self.sessionmaker() as session:
                 ctx = await service.load_step_context(session, step)
@@ -269,7 +309,25 @@ class Worker:
 
     # ---- sweeper ---------------------------------------------------------------------
 
+    async def report(self, *, stopped: bool = False) -> None:
+        """Upsert this worker's heartbeat row (Operations Center: live workers, load, memory)."""
+        rss, cpu = process_usage()
+        values = {
+            "hostname": socket.gethostname()[:255],
+            "pid": os.getpid(),
+            "concurrency": self.settings.worker_concurrency,
+            "active_steps": len(self._tasks),
+            "rss_bytes": min(rss, 2**31 - 1),
+            "cpu_seconds": cpu,
+            "last_seen_at": func.now(),
+            "stopped_at": func.now() if stopped else None,
+        }
+        async with self.sessionmaker.begin() as session:
+            stmt = pg_insert(WorkerHeartbeat).values(id=self.id, **values)
+            await session.execute(stmt.on_conflict_do_update(index_elements=["id"], set_=values))
+
     async def sweep(self) -> None:
+        await self.report()
         async with self.sessionmaker.begin() as session:
             reclaimed = await service.reclaim_expired_leases(session)
         if reclaimed:

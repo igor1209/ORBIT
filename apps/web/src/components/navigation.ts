@@ -5,6 +5,7 @@ import {
   BookOpen,
   Boxes,
   Database,
+  Gauge,
   LayoutDashboard,
   ScrollText,
   Settings,
@@ -29,6 +30,7 @@ export const NAV: NavGroup[] = [
   {
     label: "Monitor",
     items: [
+      { label: "Operations", to: "/operations", icon: Gauge },
       { label: "Executions", to: "/executions", icon: Activity },
       { label: "Approvals", to: "/approvals", icon: CheckCircle2 },
       { label: "Data", to: "/data", icon: Database },

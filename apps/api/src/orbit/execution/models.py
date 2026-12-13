@@ -137,6 +137,11 @@ class ExecutionStep(IdMixin, TimestampMixin, Base):
             "available_at",
             postgresql_where=text("status = 'QUEUED'"),
         ),
+        Index(  # per-organization running count in the claim (fairness cap)
+            "ix_execution_steps_running_org",
+            "organization_id",
+            postgresql_where=text("status = 'RUNNING'"),
+        ),
         Index(
             "ix_execution_steps_running_claimed_until",
             "claimed_until",

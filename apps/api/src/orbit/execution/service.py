@@ -285,6 +285,9 @@ _CLAIM = text(
              FROM execution_steps s
              JOIN workflow_executions e ON e.id = s.execution_id
             WHERE s.status = 'QUEUED' AND s.available_at <= now() AND e.status = 'RUNNING'
+              AND (SELECT count(*) FROM execution_steps r
+                    WHERE r.organization_id = s.organization_id AND r.status = 'RUNNING')
+                  < :org_cap
             ORDER BY s.available_at
             LIMIT :n
               FOR UPDATE OF s SKIP LOCKED)
@@ -294,11 +297,13 @@ _CLAIM = text(
 
 
 async def claim(
-    session: AsyncSession, worker_id: str, limit: int, lease_s: float
+    session: AsyncSession, worker_id: str, limit: int, lease_s: float, org_cap: int = 50
 ) -> list[ClaimedStep]:
-    """The single claim path (poller today, a queue consumer later)."""
+    """The single claim path. `org_cap` is soft: one batch may overshoot it by `limit`."""
     rows = (
-        await session.execute(_CLAIM, {"worker": worker_id, "lease": lease_s, "n": limit})
+        await session.execute(
+            _CLAIM, {"worker": worker_id, "lease": lease_s, "n": limit, "org_cap": org_cap}
+        )
     ).all()
     claimed = [ClaimedStep(**row._mapping) for row in rows]
     for c in claimed:

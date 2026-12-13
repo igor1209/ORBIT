@@ -439,3 +439,59 @@ export const access = {
       `${orgPath(org)}/workflows/${wf}/compare?base=${base}&target=${target}`,
     ),
 };
+
+export type OpsOverview = {
+  organization: {
+    window_hours: number;
+    executions: { status: string; n: number; avg_ms: number | null; p95_ms: number | null }[];
+    queue: { state: string; n: number }[];
+    nodes: {
+      node_type: string;
+      runs: number;
+      failed: number;
+      retried: number;
+      p50_ms: number | null;
+      p95_ms: number | null;
+    }[];
+    errors: { code: string | null; n: number; last_at: string }[];
+    recent_failures: {
+      id: string;
+      workflow_id: string;
+      status: string;
+      error: { code?: string; message?: string; node_id?: string } | null;
+      finished_at: string | null;
+    }[];
+    ai: { calls: number; errors: number; input_tokens: number; output_tokens: number };
+    pending_approvals: number;
+    security_events: {
+      actor: string;
+      action: string;
+      resource_type: string;
+      resource_id: string | null;
+      created_at: string;
+    }[];
+  };
+  platform: {
+    workers: {
+      id: string;
+      hostname: string;
+      pid: number;
+      concurrency: number;
+      active_steps: number;
+      rss_bytes: number;
+      cpu_seconds: number;
+      started_at: string;
+      last_seen_at: string;
+      stopped_at: string | null;
+      live: boolean;
+    }[];
+    queue: { state: string; n: number; oldest_ready_s: number | null }[];
+    database_connections: { active: number; total: number; max: number };
+  };
+  api_process: { rss_bytes: number; cpu_seconds: number };
+};
+
+export const ops = {
+  overview: (org: string, hours: number) =>
+    request<OpsOverview>(`${orgPath(org)}/operations?hours=${hours}`),
+};
