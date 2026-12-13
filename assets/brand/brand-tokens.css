@@ -1,0 +1,56 @@
+/* ORBIT brand tokens — identity "Excêntrica".
+   Core colours are locked: change them only through a brand decision, never to pass a UI check.
+   Full 11-step OKLCH scales: source/palette-scales.css. Guidelines: BRAND_GUIDELINES.md. */
+
+:root {
+  /* Core */
+  --orbit-void: #0b0c0e; /* rgb(11 12 14)    ground, ink on light */
+  --orbit-bone: #f1f1ec; /* rgb(241 241 236) ink on dark */
+  --orbit-perihelion: #c6f432; /* rgb(198 244 50)  the one signal colour; dark grounds only */
+  --orbit-perihelion-strong: #d6ff5c; /* rgb(214 255 92)  hover/pressed on dark */
+  --orbit-perihelion-deep: #435509; /* rgb(67 85 9)     accent on light grounds (7.5:1 on paper) */
+  --orbit-paper: #f4f4f1; /* rgb(244 244 241) light ground */
+
+  /* Neutrals (graphite, near-zero chroma) */
+  --orbit-graphite-950: #08090b;
+  --orbit-graphite-900: #0d0e11;
+  --orbit-graphite-850: #121318;
+  --orbit-graphite-800: #181a20;
+  --orbit-graphite-700: #23262e;
+  --orbit-graphite-600: #30343d;
+  --orbit-graphite-400: #7d838e;
+  --orbit-graphite-300: #9096a1;
+
+  /* Semantic */
+  --orbit-success: #3dd68c;
+  --orbit-info: #5ea2ff;
+  --orbit-warning: #f5b83d;
+  --orbit-danger: #ff5c5c;
+
+  /* Type */
+  --orbit-font-display: "Archivo", system-ui, sans-serif; /* wght 620, wdth 118, uppercase, +0.04em */
+  --orbit-font-text: "Geist Variable", "Geist", ui-sans-serif, system-ui, sans-serif;
+  --orbit-font-mono: "Geist Mono Variable", ui-monospace, monospace;
+  --orbit-display-tracking: 0.04em;
+
+  /* Logo geometry (unit = wordmark cap height H) */
+  --orbit-logo-clear-space: 0.5; /* × H on every side */
+  --orbit-logo-min-width-px: 72; /* wordmark */
+  --orbit-symbol-min-px: 16;
+}
+
+/* Role mapping */
+:root,
+[data-theme="dark"] {
+  --orbit-bg: var(--orbit-void);
+  --orbit-fg: var(--orbit-bone);
+  --orbit-accent: var(--orbit-perihelion);
+  --orbit-on-accent: var(--orbit-void);
+}
+
+[data-theme="light"] {
+  --orbit-bg: var(--orbit-paper);
+  --orbit-fg: var(--orbit-void);
+  --orbit-accent: var(--orbit-perihelion-deep);
+  --orbit-on-accent: #ffffff;
+}

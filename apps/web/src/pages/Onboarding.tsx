@@ -1,7 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { ArrowRight } from "lucide-react";
 import { useState, type FormEvent } from "react";
-import { OrbitMark } from "../components/OrbitMark";
+import { OrbitWordmark } from "../components/OrbitMark";
 import { Button } from "../components/ui/Button";
 import { errorMessage } from "../components/ui/ErrorNotice";
 import { TextField } from "../components/ui/Field";
@@ -38,7 +38,7 @@ export function Onboarding() {
   return (
     <div className="grid min-h-dvh place-items-center px-6 py-12">
       <div className="w-full max-w-sm">
-        <OrbitMark className="size-9" />
+        <OrbitWordmark className="h-6 w-auto text-fg" />
         {known.length > 0 && (
           <section aria-labelledby="known" className="mt-6">
             <h1 id="known" className="text-xl font-semibold tracking-tight">

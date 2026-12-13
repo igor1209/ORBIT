@@ -5,7 +5,7 @@ import { NavLink, Outlet, useLocation } from "react-router";
 import { api } from "../lib/api";
 import { rememberOrganization, useRequiredOrganization } from "../lib/organization";
 import { FOOTER_NAV, NAV, type NavItem } from "./navigation";
-import { OrbitMark } from "./OrbitMark";
+import { OrbitMark, OrbitWordmark } from "./OrbitMark";
 import { OrganizationSwitcher } from "./OrganizationSwitcher";
 import { IconButton } from "./ui/IconButton";
 import { Toaster } from "./ui/Toast";
@@ -56,7 +56,7 @@ export function AppShell({ fullBleed = false }: { fullBleed?: boolean }) {
             label="Open navigation"
             onClick={() => drawer.current?.showModal()}
           />
-          <OrbitMark className="size-5" />
+          <OrbitMark className="size-5 text-flare" />
           <span className="truncate text-base font-medium">{org.data?.name}</span>
         </header>
         {org.isError ? (
@@ -79,9 +79,8 @@ export function AppShell({ fullBleed = false }: { fullBleed?: boolean }) {
 function SidebarContent() {
   return (
     <>
-      <div className="flex items-center gap-2 px-4 pt-4 pb-2">
-        <OrbitMark className="size-5" />
-        <span className="text-sm font-semibold tracking-[0.2em]">ORBIT</span>
+      <div className="flex h-9 items-center px-4 pt-4 pb-2">
+        <OrbitWordmark className="h-3.5 w-auto text-fg" />
       </div>
       <div className="px-2 pb-2">
         <OrganizationSwitcher />
