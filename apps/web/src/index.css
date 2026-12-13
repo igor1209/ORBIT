@@ -16,9 +16,10 @@
   --color-fg-muted: #9096a1;
   --color-fg-subtle: #7d838e; /* >= 4.5:1 on ink-900/800 */
 
-  /* One accent: the "flare" of the orbit mark. */
-  --color-flare: #ff6a3d;
-  --color-flare-strong: #ff8459;
+  /* One accent: Perihelion lime, the O of the ORBIT mark (assets/brand/brand-tokens.css).
+     Dark grounds only; text on a flare fill is ink-950 (15.3:1). */
+  --color-flare: #c6f432;
+  --color-flare-strong: #d6ff5c;
 
   --color-ok: #3dd68c;
   --color-info: #5ea2ff;

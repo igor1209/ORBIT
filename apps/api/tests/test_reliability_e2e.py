@@ -49,7 +49,7 @@ async def _events(client: AsyncClient, org: str, execution_id: str) -> list[str]
     return [e["type"] for e in r.json()]
 
 
-async def test_retry_crash_recovery_cancel_metrics_and_isolation(
+async def test_retry_crash_recovery_cancel_metrics_and_isolation(  # noqa: PLR0915 - one story
     client: AsyncClient, worker: Worker, settings: Settings
 ) -> None:
     org = await make_org(client, "acme")
